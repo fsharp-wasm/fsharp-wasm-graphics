@@ -17,8 +17,6 @@
     <PackageTags>canvas;browser</PackageTags>
   </PropertyGroup>
   <ItemGroup>
-    <!-- [<Import>] and nativeOnly: the stub of FSharp.Wasm.Core -->
-    <Compile Include="$(FSharpWasmCoreDir)/Interop.fs" />
     <Compile Include="Gfx.fs" />
     <Compile Include="CanvasText.fs" />
     <Compile Include="Emit.fs" />
@@ -31,5 +29,7 @@
     <ProjectReference Include="../FSharp.Graphics.Core/FSharp.Graphics.Core.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Primitives/FSharp.Graphics.Primitives.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
+    <!-- [<Import>] and nativeOnly: the host-interop attributes. A reference like any other (the package FSharp.Wasm.Interop is a compiled library), not a file of another repository. -->
+    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Interop/FSharp.Wasm.Interop.fsproj" />
   </ItemGroup>
 </Project>

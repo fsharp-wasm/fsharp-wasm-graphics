@@ -16,10 +16,9 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- [<Import>] and nativeOnly: the stub of FSharp.Wasm.Core (no NuGet package; the tests below see the module through this
-       assembly) -->
+  <!-- [<Import>] and nativeOnly: the package FSharp.Wasm.Interop of the base library (the tests below see the module through this assembly) -->
   <ItemGroup>
-    <Compile Include="$(FSharpWasmCoreDir)/Interop.fs" />
+    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Interop/FSharp.Wasm.Interop.fsproj" />
   </ItemGroup>
 
   <!-- ── FSharp.Math ── -->

@@ -19,5 +19,10 @@
   <ItemGroup>
     <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Core/FSharp.Graphics.Core.fsproj" />
+    <!-- The shape cache is a Dictionary and a Queue, which a program compiled by fsharp-wasm gets from FSharp.Wasm.Core (its sources, by the props file of the package). So the
+         package says that it depends on it, with the build assets handed on (PrivateAssets) and without the library's dll (ExcludeAssets): under .NET the BCL's Dictionary is
+         the one, and a second one would make `Dictionary(comparer)` ambiguous in every library above this one.  Only when packing (build/pack.sh sets FSharpWasmCoreAsDependency): it is there for
+         the nuspec, and a plain build under .NET does not need the base library at all. -->
+    <PackageReference Include="FSharp.Wasm.Core" Version="$(FSharpWasmCoreVersion)" PrivateAssets="none" ExcludeAssets="compile;runtime" Condition="'$(FSharpWasmCoreAsDependency)' == 'true'" />
   </ItemGroup>
 </Project>

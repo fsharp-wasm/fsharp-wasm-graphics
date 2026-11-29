@@ -12,8 +12,9 @@
 </PropertyGroup>
   <!-- Compiled by fsharp-wasm (WasmGC) only.  FSharp.Math is the root of the dependency graph, so the portable collections of
        FSharp.Wasm.Core (Dictionary, HashSet, Queue, Stack, Map, Set: F# sources, not BCL types) are compiled once, first, and
-       every project above sees them.  FSharpWasmCoreDir comes from the Directory.Build.props of this repository. -->
-  <Import Project="$(FSharpWasmCoreDir)/FSharp.Wasm.Core.props" Condition="'$(FABLE_COMPILER_WASMGC)' == 'True'" />
+       every project above sees them.  From a checkout only (FSHARP_WASM_CORE_DIR, see Directory.Build.props): a program that has the library by its package
+       gets the same sources from the props file of the package, which FSharp.Graphics.Primitives names as a dependency. -->
+  <Import Project="$(FSharpWasmCoreDir)/FSharp.Wasm.Core.props" Condition="'$(FABLE_COMPILER_WASMGC)' == 'True' and '$(FSHARP_WASM_CORE_DIR)' != ''" />
   <ItemGroup>
     <Compile Include="Scalar.fs" />
     <Compile Include="Vec2.fs" />

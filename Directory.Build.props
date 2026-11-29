@@ -1,11 +1,15 @@
 <Project>
   <!-- Where FSharp.Wasm.Core is — the F# base library (collections, host-interop attributes) that programs compiled by
-       fsharp-wasm are built with.  FSHARP_WASM_CORE_DIR: a checkout of fsharp-wasm-core; otherwise the copy that comes with the
-       compiler submodule (tools/fsharp-wasm/core).  Only fsharp-wasm's own build reads it. -->
+       fsharp-wasm are built with.  It reaches such a program in one of two ways:
+         - from a checkout, when FSHARP_WASM_CORE_DIR names one: FSharp.Math imports the props file of the checkout (a change of the base library and of these libraries
+           in one go, the tests of the compiler, the browser build);
+         - by its package, for every consumer outside this repository: FSharp.Graphics.Primitives names it as a dependency of its package (only when packing,
+           FSharpWasmCoreAsDependency, set by build/pack.sh) and the props file of that package puts the sources into the program.
+       Never both (the base library would be compiled twice), and a plain `dotnet build` here needs neither: under .NET it is the BCL. -->
   <PropertyGroup>
     <FSharpWasmCoreDir Condition="'$(FSharpWasmCoreDir)' == '' and '$(FSHARP_WASM_CORE_DIR)' != ''">$(FSHARP_WASM_CORE_DIR)/FSharp.Wasm.Core</FSharpWasmCoreDir>
     <FSharpWasmCoreDir Condition="'$(FSharpWasmCoreDir)' == ''">$(MSBuildThisFileDirectory)tools/fsharp-wasm/core/FSharp.Wasm.Core</FSharpWasmCoreDir>
-    <!-- The libraries of fsharp-wasm-core that this repository builds on (FSharp.Wasm.Icons): the checkout in FSHARP_WASM_CORE_DIR, or the submodule lib/fsharp-wasm-core. -->
+    <!-- The libraries of fsharp-wasm-core that this repository builds on (FSharp.Wasm.Icons, FSharp.Wasm.Interop): the checkout in FSHARP_WASM_CORE_DIR, or the submodule lib/fsharp-wasm-core. -->
     <FSharpWasmCoreRoot Condition="'$(FSharpWasmCoreRoot)' == '' and '$(FSHARP_WASM_CORE_DIR)' != ''">$(FSHARP_WASM_CORE_DIR)</FSharpWasmCoreRoot>
     <FSharpWasmCoreRoot Condition="'$(FSharpWasmCoreRoot)' == ''">$(MSBuildThisFileDirectory)lib/fsharp-wasm-core</FSharpWasmCoreRoot>
   </PropertyGroup>
@@ -15,6 +19,8 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <Version Condition="'$(Version)' == ''">0.1.0-preview</Version>
+    <!-- The packages of fsharp-wasm-core that these packages depend on come with the same version, as FSharp.Wasm.Icons and FSharp.Wasm.Graph do (the release waits for them). -->
+    <FSharpWasmCoreVersion Condition="'$(FSharpWasmCoreVersion)' == ''">$(Version)</FSharpWasmCoreVersion>
     <Authors>The fsharp-wasm contributors</Authors>
     <Copyright>Copyright 2026 The fsharp-wasm contributors</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

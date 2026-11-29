@@ -13,10 +13,12 @@
 #   FSHARP_WASM_BIN   a release binary of fsharp-wasm (it carries FSharp.Wasm.Core beside it)
 #   tools/fsharp-wasm the pinned compiler submodule:  git submodule update --init --recursive tools/fsharp-wasm tools/fsharp
 #                     (needs FSHARP_COMPILER = the patched fsc.dll built from tools/fsharp, see the compiler's README)
-# FSHARP_WASM_CORE_DIR points the build at another checkout of fsharp-wasm-core.  `wasm-tools` must be on the PATH.
+# FSHARP_WASM_CORE_DIR points the build at another checkout of fsharp-wasm-core; without it, the pinned submodule lib/fsharp-wasm-core is the checkout when it is
+# there, and otherwise the base library comes by its package.  `wasm-tools` must be on the PATH.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -z "${FSHARP_WASM_CORE_DIR:-}" && -d "$ROOT/lib/fsharp-wasm-core/FSharp.Wasm.Core" ]]; then export FSHARP_WASM_CORE_DIR="$ROOT/lib/fsharp-wasm-core"; fi
 OUT="$ROOT/dist/browser"
 while [[ $# -gt 0 ]]; do
   case $1 in
