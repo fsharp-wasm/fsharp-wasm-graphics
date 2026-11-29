@@ -1,6 +1,4 @@
-/// FSharp.Graphics WASM Tests.
-/// Dual-mode: runs via `dotnet run` on .NET (CI) and compiles to WasmGC
-/// for in-browser testing via wasmecto (tools/fsharp-wasmecto).
+/// Tests of the split libraries: math, scene, diff, encode and the TEA loop.  Run by `dotnet run` (CI).
 module FSharp.Graphics.WasmTests.Tests
 
 open FSharp.Math
@@ -10,14 +8,8 @@ open FSharp.Graphics.Scene
 open FSharp.Graphics.Render
 open FSharp.Graphics.Tea
 
-#if FABLE_COMPILER
-open Fable.Core
-[<Import("WasmTest", "wasmecto")>]
-let private WasmTest : obj = nativeOnly
-#endif
-
 // ─────────────────────────────────────────────────────────────────────────────
-// Minimal test framework (replaced by wasmecto when compiled to WASM)
+// Minimal test framework
 // ─────────────────────────────────────────────────────────────────────────────
 
 type TestResult = Pass | Fail of string
@@ -233,32 +225,6 @@ let teaTests () =
             check (rt.GetModel() = 10) "emit applied")
     ]
 
-let wasmEntryTests () =
-    suite "WasmEntry" [
-        test "renderFrame with no program" (fun () ->
-            FSharp.Graphics.Wasm.WasmEntry.renderFrame 0.0)
-
-        test "mountProgram dispatch" (fun () ->
-            let prog : Program<unit, unit> = {
-                Init   = fun () -> (), CmdNone
-                Update = fun () _ -> (), CmdNone
-                View   = fun () -> Scene.Empty }
-            let dispatch = FSharp.Graphics.Wasm.WasmEntry.mountProgram prog
-            dispatch ()
-            FSharp.Graphics.Wasm.WasmEntry.renderFrame 16.0)
-
-#if !FABLE_COMPILER
-        test "submit len > 0 after frame" (fun () ->
-            let prog : Program<unit, unit> = {
-                Init   = fun () -> (), CmdNone
-                Update = fun () _ -> (), CmdNone
-                View   = fun () -> redRect { X=0.0f; Y=0.0f; W=100.0f; H=100.0f } }
-            let _ = FSharp.Graphics.Wasm.WasmEntry.mountProgram prog
-            FSharp.Graphics.Wasm.WasmEntry.renderFrame 0.0
-            check (FSharp.Graphics.Wasm.WasmEntry.getLastSubmitLen() > 0) "submit len > 0")
-#endif
-    ]
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Entry point
 // ─────────────────────────────────────────────────────────────────────────────
@@ -269,7 +235,6 @@ let runAllTests () =
     diffTests ()
     encodeTests ()
     teaTests ()
-    wasmEntryTests ()
     let passed = results |> Seq.filter (snd >> (=) Pass) |> Seq.length
     let failed = results |> Seq.filter (fun (_, r) -> match r with Fail _ -> true | _ -> false) |> Seq.length
     for (name, result) in results do

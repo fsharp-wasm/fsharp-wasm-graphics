@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>FSharp.Graphics.WasmTests</AssemblyName>
     <Nullable>enable</Nullable>
-    <Description>WASM tests: run on .NET for CI; compile to WasmGC for in-browser testing.</Description>
+    <Description>Tests of the split libraries (math, scene, diff, encode, TEA), run on .NET in CI.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,7 +13,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/FSharp.Graphics.Wasm/FSharp.Graphics.Wasm.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Math/FSharp.Math.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Core/FSharp.Graphics.Core.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Primitives/FSharp.Graphics.Primitives.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Render/FSharp.Graphics.Render.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Tea/FSharp.Graphics.Tea.fsproj" />
   </ItemGroup>
 
 </Project>

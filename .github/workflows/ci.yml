@@ -20,9 +20,6 @@ jobs:
       - name: Build
         run: dotnet build FSharp.Graphics.slnx -c Release
 
-      - name: Build WASM project (.NET verification)
-        run: dotnet build src/FSharp.Graphics.Wasm/FSharp.Graphics.Wasm.fsproj -c Release
-
       - name: Interact tests (where a drag lands)
         run: dotnet run --project tests/FSharp.Graphics.InteractTests/FSharp.Graphics.InteractTests.fsproj -c Release
 
@@ -44,10 +41,7 @@ jobs:
       - name: Math Tests
         run: dotnet run --project tests/FSharp.Math.Tests/FSharp.Math.Tests.fsproj -c Release
 
-      - name: Unit + Property Tests
-        run: dotnet run --project tests/FSharp.Graphics.Tests/FSharp.Graphics.Tests.fsproj -c Release
-
-      - name: WASM Tests (.NET mode)
+      - name: Tests of the split libraries (math, scene, diff, encode, TEA)
         run: dotnet run --project tests/FSharp.Graphics.WasmTests/FSharp.Graphics.WasmTests.fsproj -c Release
 
       # The libraries as NuGet packages (dll, XML docs, and the sources for programs compiled by fsharp-wasm).  A preview version

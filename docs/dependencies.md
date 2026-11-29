@@ -19,7 +19,7 @@ Every packable library of this repository (`FSharp.Math`, `FSharp.Graphics.Core`
 |---|---|---|---|
 | `FSharp.Graphics.Host.Skia` | SkiaSharp 2.88.8 | a raster backend on the desktop, behind the `Host` interfaces | no (not packable) |
 | `FSharp.Graphics.DesktopRunner` (demo) | SkiaSharp 2.88.8 and its native assets, Silk.NET.Windowing and Input 2.22.0 | a desktop window for the demos | no |
-| `FSharp.Graphics.Tests`, `FSharp.Math.Tests` | FsCheck 3.3.2 | property tests | no |
+| `FSharp.Math.Tests` | FsCheck 3.3.2 | property tests | no |
 | `GlyphAura.Tests` | xunit 2.9.3, FsCheck.Xunit 2.16.6, Microsoft.NET.Test.Sdk 17.14.1, coverlet.collector 6.0.4 | tests | no |
 | `GlyphAura.Demo` | SkiaSharp 3.119.2 | a demo that draws shaped text | no |
 

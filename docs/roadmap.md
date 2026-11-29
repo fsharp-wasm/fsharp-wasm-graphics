@@ -299,10 +299,9 @@ custom test runners. Both ci.yml and golden-update.yml are updated accordingly.
 
 ### Decision 1 — Split architecture vs. monolith
 **Spec:** Defines separate packages (FSharp.Math, FSharp.Graphics.Core, etc.)  
-**Implemented:** Full split into 7 projects as specified, plus the legacy `src/FSharp.Graphics/`
-monolith retained for backward compatibility with `demo/` and `tests/FSharp.Graphics.Tests/`.  
-**Rationale:** The new projects are the canonical implementation. The legacy project kept to avoid
-breaking changes while the migration is in progress.
+**Implemented:** Full split into 7 projects as specified. The legacy `src/FSharp.Graphics/` monolith was kept for a while and removed on 2026-11-29.  
+**Rationale:** The new projects are the canonical implementation. The legacy project was kept to avoid
+breaking changes while the migration was in progress.
 
 ### Decision 2 — Color type uses uint8 components
 **Spec §2.6:** `{ R: uint8; G: uint8; B: uint8; A: uint8 }`.  
