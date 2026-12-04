@@ -223,6 +223,21 @@ let hitTests () =
     check "and no semantics" ((SemanticTree.walk still).Length = 0 && (SemanticTree.walk live).Length = 1)
     check "and it draws what the live one draws (the shapes are all still there)" ((SceneCombinators.collectLeaves still).Length = (SceneCombinators.collectLeaves live).Length && (SceneCombinators.collectLeaves live).Length = 2)
 
+    // ── a tree: what assistive technology is told of a node ──
+    let item (id: string) (level: int) (opened: bool voption) (selected: bool) (act: SemanticAction -> unit) =
+        Scene.semantic { Semantics.create id Role.TreeItem id with Level = level; Expanded = opened; Selected = selected; Focusable = true; Act = act } (box 0.0f 0.0f 100.0f 20.0f blue)
+    let acted = ResizeArray<string>()
+    let tree =
+        Scene.semantic (Semantics.create "t" Role.Tree "Projects")
+            (Group [ item "a" 1 (ValueSome true) false (fun a -> acted.Add(sprintf "a:%A" a))
+                     Scene.translate 16.0f 20.0f (item "b" 2 ValueNone true (fun a -> acted.Add(sprintf "b:%A" a))) ])
+    let ts = SemanticTree.walk tree
+    check "a tree and its nodes are in the accessibility tree, in order" (ts |> Array.map (fun s -> s.Id) = [| "t"; "a"; "b" |] && ts.[0].Role = Role.Tree && ts.[1].Role = Role.TreeItem)
+    check "a node says its level, whether it is open (a leaf does not expand) and whether it is selected" (ts.[1].Level = 1 && ts.[1].Expanded = ValueSome true && not ts.[1].Selected && ts.[2].Level = 2 && ts.[2].Expanded = ValueNone && ts.[2].Selected)
+    check "an element that is not in a tree has level 0" ((Semantics.create "x" Role.Button "X").Level = 0)
+    ts.[1].Act SemanticAction.Collapse; ts.[2].Act SemanticAction.Expand
+    check "a node is asked to open and to close" (List.ofSeq acted = [ "a:Collapse"; "b:Expand" ])
+
 // ── 5. timeline ────────────────────────────────────────────────────────────
 let timelineTests () =
     section "Timeline / easing"

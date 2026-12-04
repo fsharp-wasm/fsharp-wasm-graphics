@@ -61,6 +61,8 @@ type Role =
     | TabList | Tab | TabPanel
     /// A table of cells that is scrolled and walked by the keyboard (the cell that is selected is its value).
     | Grid
+    /// A tree, and a node of it: the node says how deep it is (`Level`), whether it is open (`Expanded`, `ValueNone` for a leaf) and whether it is selected.
+    | Tree | TreeItem
 
 /// How a change of this element is announced without moving the focus.
 [<RequireQualifiedAccess>]
@@ -80,6 +82,8 @@ type SemanticAction =
     | Focus | Blur
     /// Escape: close what this element opened.
     | Dismiss
+    /// Right on a node of a tree: open it, or step into it when it is open.  Left is `Collapse`: close it, or step out to its parent when it is closed or a leaf.
+    | Expand | Collapse
 
 /// A widget's description for assistive technology.  A `Semantic` node wraps the scene of the widget; the host
 /// turns the tree of them into the platform's accessibility tree (an overlay of ARIA elements in the browser),
@@ -100,6 +104,8 @@ type Semantics =
       Disabled: bool
       /// `ValueNone`: does not expand.
       Expanded: bool voption
+      /// How deep a node of a tree is, from 1; 0: it is not in one.
+      Level: int
       /// Has the keyboard focus (the host moves the platform's focus here).
       Focused: bool
       /// Can receive the keyboard focus: in the tab order.
@@ -117,7 +123,7 @@ module Semantics =
     /// An element with no state: a role and a name.
     let create (id: string) (role: Role) (name: string) : Semantics =
         { Id = id; Role = role; Name = name; Description = ""; Value = ""
-          Checked = ValueNone; Selected = false; Disabled = false; Expanded = ValueNone
+          Checked = ValueNone; Selected = false; Disabled = false; Expanded = ValueNone; Level = 0
           Focused = false; Focusable = false
           Min = 0.0f; Max = 0.0f; Now = 0.0f; Live = Live.Off; Order = 0
           Act = ignore }
