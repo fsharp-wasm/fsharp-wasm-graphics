@@ -467,9 +467,8 @@ type Demo() =
     let mutable dragging = false
     let mutable lastPress = -1.0e9
     let mutable lastMs = -1.0
-    // the cost of the frames that were drawn: a ring of the last 120
-    let cost = Array.zeroCreate<float> 120
-    let mutable costs = 0
+    // the cost of the frames that were drawn
+    let stats = FrameStats(120)
     let mutable lastStats = -1.0e9
     /// When the viewport was last changed by the user, and whether the last frame drew it as moving.
     let mutable moved = -1.0e9
@@ -684,14 +683,11 @@ type Demo() =
         built <- false
         host.Frame(nowMs, pending < 0 && charts.[index].Live, 0.0f, fun _ size -> this.Build size)
         if built then
-            cost.[costs % cost.Length] <- Gfx.now () - t0
-            costs <- costs + 1
+            stats.Add(Gfx.now () - t0)
             if nowMs - lastStats > 400.0 then
                 lastStats <- nowMs
-                let n = min costs cost.Length
-                let sorted = Array.sub cost 0 n
-                Array.sortInPlace sorted
-                Gfx.announce "stats" (Format.fixedPoint 2 sorted.[n / 2]) (Format.fixedPoint 2 sorted.[min (n - 1) (n * 95 / 100)] + " " + string n)
+                let (median, p95, n) = stats.Summary()
+                Gfx.announce "stats" (Format.fixedPoint 2 median) (Format.fixedPoint 2 p95 + " " + string n)
 
 let private demo = Demo()
 

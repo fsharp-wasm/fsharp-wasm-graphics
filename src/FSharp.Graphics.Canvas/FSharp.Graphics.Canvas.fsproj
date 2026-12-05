@@ -23,6 +23,7 @@
     <Compile Include="Damage.fs" />
     <Compile Include="CanvasSink.fs" />
     <Compile Include="CanvasHost.fs" />
+    <Compile Include="FrameStats.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />
