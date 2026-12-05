@@ -173,6 +173,15 @@ let hitTests () =
     check "enter fires exactly once across rebuilt scenes (identity = tree path)" (hits |> Seq.filter ((=) "front:enter") |> Seq.length = 1)
     d.Handle(build (), PointerMove(v 90.0f 90.0f)) |> ignore
     check "leave fires when the pointer moves to another node" (hits.Contains "front:leave" && hits.Contains "back:enter")
+    // the pointer leaves the canvas: the host says so, and what was under the pointer is left (a hover card must not stay)
+    let d3 = Hit.Dispatcher()
+    d3.Handle(build (), PointerMove(v 30.0f 30.0f)) |> ignore
+    hits.Clear()
+    d3.Handle(build (), PointerLeave(v 30.0f 30.0f)) |> ignore
+    check "the pointer leaving the scene leaves what was under it, and nothing stays hovered" (hits.Contains "front:leave" && d3.Hover.Length = 0)
+    hits.Clear()
+    d3.Handle(build (), PointerMove(v 30.0f 30.0f)) |> ignore
+    check "and moving in again enters again" (hits.Contains "front:enter")
     hits.Clear()
     d.Handle(build (), PointerDown(v 30.0f 30.0f, 0)) |> ignore
     d.Handle(build (), PointerMove(v 500.0f 500.0f)) |> ignore

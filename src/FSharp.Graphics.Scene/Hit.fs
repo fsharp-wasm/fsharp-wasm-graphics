@@ -126,4 +126,9 @@ module Hit =
             // text), and a key pressed since would act on it.
             | Scroll _ | KeyDown _ | KeyUp _ | TextInput _ ->
                 bubble (pick scene (match pointer with ValueSome p -> p | ValueNone -> Vec2.Zero)) evt
-            | PointerEnter _ | PointerLeave _ -> false
+            // the pointer left the scene (the host says so, as the pointer leaves the canvas): what was under it is left, and nothing is under it until it moves in again
+            | PointerLeave p ->
+                for t in hover do send t (PointerLeave p) |> ignore
+                hover <- [||]
+                false
+            | PointerEnter _ -> false
