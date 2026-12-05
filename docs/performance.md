@@ -39,6 +39,9 @@ The e2e tests of fsharp-wasm-ide and fsharp-wasm-backend count the frames (`clea
 A scene that declares a time dependence in no other way than `Animated` is drawn too rarely: a widget that reads `ui.Time` must wrap what depends on it in an `Animated` node (the caret is the only one so far).
 The pixels of two frames of the same scene are not always the same: with the same draw calls the soft shadows differ by up to 2 levels of 255 between a frame that has a layer of reduced opacity in it (a disabled button)
 and one that has not. The e2e tests compare pictures with a tolerance for that reason; the cause in the browser was not investigated.
+The same holds for thin antialiased shapes that cross the edge of a repainted region (measured 2026-12-05, headless Chromium): a polygon drawn inside a rectangular clip is rasterised differently from the same
+polygon unclipped, by 40 to 167 pixels and up to 41 of 255 in a channel in a 20-line page without any of our code. A partial repaint is therefore not pixel-identical along such edges; `?fullframes` is (the Plot e2e
+counts the pixels that differ after a picture comes back: 333 of 720 000 for the legend, 195 for undo, none far apart). Growing the regions to whole shapes would remove it and repaint most of a chart per frame.
 
 ## 3. Where the time of a frame that is drawn goes (measured 2026-11-22)
 

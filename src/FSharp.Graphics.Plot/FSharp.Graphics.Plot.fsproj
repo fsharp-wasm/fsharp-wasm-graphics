@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FSharp.Graphics.Plot: a declarative chart library on the scene graph.  A chart is a `Spec` (series, axes, a style); a layout turns it into marks (rectangles, arcs, dots, lines, bands) as
+       plain numbers, and a change of spec is a tween between two sets of marks joined by key, so data that changes moves the chart instead of redrawing it.  The scales, ticks and
+       colours are those of FSharp.Graphics.Charts; for millions of points use its pyramids: Plot is for the charts of a report or a dashboard, thousands of marks. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FSharp.Graphics.Plot</RootNamespace>
+    <AssemblyName>FSharp.Graphics.Plot</AssemblyName>
+    <Nullable>enable</Nullable>
+    <Optimize>true</Optimize>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <Description>Declarative charts on the scene graph: line, area, bar, scatter, bubble, waterfall, pie, donut, polar, radar, gauge, funnel and treemap, with animated transitions between data.</Description>
+    <PackageTags>charts;visualization;animation</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Spec.fs" />
+    <Compile Include="Mark.fs" />
+    <Compile Include="Poly.fs" />
+    <Compile Include="Axes.fs" />
+    <Compile Include="Plan.fs" />
+    <Compile Include="Cartesian.fs" />
+    <Compile Include="Radial.fs" />
+    <Compile Include="Hierarchy.fs" />
+    <Compile Include="Draw.fs" />
+    <Compile Include="Plot.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Core/FSharp.Graphics.Core.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Primitives/FSharp.Graphics.Primitives.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Charts/FSharp.Graphics.Charts.fsproj" />
+  </ItemGroup>
+</Project>

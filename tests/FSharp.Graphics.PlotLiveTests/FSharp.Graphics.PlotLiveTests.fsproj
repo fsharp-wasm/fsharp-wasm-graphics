@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of FSharp.Graphics.Plot.Live.  Plain checks, no framework, so that the same file runs under .NET (`dotnet run`: the exit code is 1 when a check failed) and compiles with
+       fsharp-wasm (tests/Dogfood/run.sh graphics-libs).  A chart on the graph is checked against the chart of the same data laid out in one piece, and the engine's own counts say what an
+       edit, a frame, the pointer and a chart that has arrived cost. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>FSharp.Graphics.PlotLiveTests</AssemblyName>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Tests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/FSharp.Graphics.Plot.Live/FSharp.Graphics.Plot.Live.fsproj" />
+  </ItemGroup>
+</Project>

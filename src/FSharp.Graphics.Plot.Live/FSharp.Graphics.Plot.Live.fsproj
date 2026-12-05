@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FSharp.Graphics.Plot.Live: a Plot chart on the data graph.  The spec is a calc of the columns it reads, the clock, the view and the pointer are sources, and the scene is a calc of all
+       of them: an edit of a column runs the spec and the scene (the chart slides to the new data), a frame of the animation runs the scene only, and a chart that has arrived costs nothing.
+       Plot itself does not know the graph. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FSharp.Graphics.Plot.Live</RootNamespace>
+    <AssemblyName>FSharp.Graphics.Plot.Live</AssemblyName>
+    <Nullable>enable</Nullable>
+    <Optimize>true</Optimize>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <Description>Animated charts bound to an incremental data graph: an edit of a column moves the chart to the new data, a frame costs the scene only. Runs under .NET and as WebAssembly GC.</Description>
+    <PackageTags>charts;visualization;animation;incremental;reactive</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="PlotLive.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Charts.Live/FSharp.Graphics.Charts.Live.fsproj" />
+    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Graph/FSharp.Wasm.Graph.fsproj" />
+  </ItemGroup>
+</Project>

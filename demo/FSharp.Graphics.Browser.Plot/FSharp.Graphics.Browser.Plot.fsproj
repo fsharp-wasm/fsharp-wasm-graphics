@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The plot demo: the charts of FSharp.Graphics.Plot on one <canvas>, drawn through runtime/gfx.js.  Every chart is a calc of the data graph: its numbers are columns of one document, an edit of them
+       (new data, an undo, a sample that arrives) makes the chart slide to the new data, and a choice of variant is a source that the spec reads.  Compiled to WasmGC by the fsharp-wasm compiler; only this
+       project's last file becomes the module's exports. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <RootNamespace>FSharp.Graphics.Browser.PlotDemo</RootNamespace>
+    <NuGetAudit>false</NuGetAudit>
+    <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the deterministic numbers of the chart demo: the same under .NET and in the browser -->
+    <Compile Include="../FSharp.Graphics.Browser.Charts/Data.fs" Link="Data.fs" />
+    <Compile Include="PlotDemo.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/FSharp.Graphics.Canvas/FSharp.Graphics.Canvas.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Charts/FSharp.Graphics.Charts.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Plot.Live/FSharp.Graphics.Plot.Live.fsproj" />
+  </ItemGroup>
+</Project>

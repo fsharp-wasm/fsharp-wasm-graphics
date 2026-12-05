@@ -5,6 +5,7 @@
     <Project Path="demo/FSharp.Graphics.Scenes/FSharp.Graphics.Scenes.fsproj" />
     <Project Path="demo/FSharp.Graphics.Browser.Gallery/FSharp.Graphics.Browser.Gallery.fsproj" />
     <Project Path="demo/FSharp.Graphics.Browser.Charts/FSharp.Graphics.Browser.Charts.fsproj" />
+    <Project Path="demo/FSharp.Graphics.Browser.Plot/FSharp.Graphics.Browser.Plot.fsproj" />
     <Project Path="demo/FSharp.Graphics.Shots/FSharp.Graphics.Shots.fsproj" />
   </Folder>
   <Folder Name="/lib/">
@@ -26,6 +27,8 @@
     <Project Path="src/FSharp.Graphics.Charts/FSharp.Graphics.Charts.fsproj" />
     <Project Path="src/FSharp.Graphics.Charts.Live/FSharp.Graphics.Charts.Live.fsproj" />
     <Project Path="src/FSharp.Graphics.Diagrams/FSharp.Graphics.Diagrams.fsproj" />
+    <Project Path="src/FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
+    <Project Path="src/FSharp.Graphics.Plot.Live/FSharp.Graphics.Plot.Live.fsproj" />
     <Project Path="src/FSharp.Math/FSharp.Math.fsproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -37,6 +40,8 @@
     <Project Path="tests/FSharp.Graphics.ChartsTests/FSharp.Graphics.ChartsTests.fsproj" />
     <Project Path="tests/FSharp.Graphics.ChartsLiveTests/FSharp.Graphics.ChartsLiveTests.fsproj" />
     <Project Path="tests/FSharp.Graphics.DiagramsTests/FSharp.Graphics.DiagramsTests.fsproj" />
+    <Project Path="tests/FSharp.Graphics.PlotTests/FSharp.Graphics.PlotTests.fsproj" />
+    <Project Path="tests/FSharp.Graphics.PlotLiveTests/FSharp.Graphics.PlotLiveTests.fsproj" />
     <Project Path="tests/FSharp.Graphics.CanvasTests/FSharp.Graphics.CanvasTests.fsproj" />
     <Project Path="tests/FSharp.Graphics.GoldenTests/FSharp.Graphics.GoldenTests.fsproj" />
     <Project Path="tests/FSharp.Graphics.WasmTests/FSharp.Graphics.WasmTests.fsproj" />

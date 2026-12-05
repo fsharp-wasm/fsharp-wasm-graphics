@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of FSharp.Graphics.Plot.  Plain checks, no framework, so that the same file runs under .NET (`dotnet run`: the exit code is 1 when a check failed) and compiles with
+       fsharp-wasm (tests/Dogfood/run.sh graphics-libs).  The layouts are checked against what they have to mean (a bar is as high as its value, the slices of a pie add up to the circle,
+       the areas of a treemap are the values), the tween against its definition (the start is what was shown, the end is the target, an interrupted change goes on from where it is). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>FSharp.Graphics.PlotTests</AssemblyName>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Tests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
+  </ItemGroup>
+</Project>
