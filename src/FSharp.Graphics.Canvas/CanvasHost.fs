@@ -51,6 +51,11 @@ type CanvasHost(text: ITextEngine) =
     let mutable designWidth = 0.0f
     let mutable elapsed = 0.0f
 
+    let showCursor (k: CursorKind) : unit =
+        if k <> cursor then
+            cursor <- k
+            Gfx.cursor (Cursors.index k)
+
     /// Build the scene for the model as it is now and resolve it (without drawing): the handlers of `resolved` are the ones that belong to this state.
     let rebuild (nowMs: float) : unit =
         match build with
@@ -94,10 +99,7 @@ type CanvasHost(text: ITextEngine) =
         let discrete = (match evt with KeyDown _ | KeyUp _ | TextInput _ | PointerDown _ | PointerUp _ -> true | _ -> false)
         if dirty && discrete then rebuild (started + float elapsed)
         let handled = dispatcher.Handle(resolved, evt)
-        let shown = dispatcher.Cursor
-        if shown <> cursor then
-            cursor <- shown
-            Gfx.cursor (Cursors.index shown)
+        showCursor dispatcher.Cursor
         if handled then dirty <- true
         handled
 
@@ -110,10 +112,13 @@ type CanvasHost(text: ITextEngine) =
     member _.Frame(nowMs: float, animated: bool, designW: float32, buildScene: float32 -> Vec2 -> Scene) =
         if started < 0.0 then started <- nowMs
         if animated || dirty || (wakeAt >= 0.0 && nowMs >= wakeAt) then
+            let changed = dirty
             dirty <- false
             build <- Some buildScene
             designWidth <- designW
             rebuild nowMs
+            // an event changed the state, so the cursor may be another one in the scene it made, and the pointer has not moved (a frame of the clock alone cannot have changed it)
+            if changed then showCursor (dispatcher.CursorIn resolved)
             commands.Clear()
             Emit.emit commands resolved
             if needFull then fullFrames <- Gfx.fullFrames () <> 0

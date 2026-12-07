@@ -72,6 +72,9 @@ module Hit =
         /// Where the pointer was last seen: keys and the wheel go to what is there in the scene of the moment.  Before it has been seen (a page that is
         /// typed into at once) that is the origin of the scene, where its root is.
         let mutable pointer : Vec2 voption = ValueNone
+        /// Where the button went down, while it is down; and whether the pointer is over the scene at all (it is not after it left the canvas).
+        let mutable pressAt : Vec2 voption = ValueNone
+        let mutable inside = false
 
         let has (ts: Target[]) (t: Target) = ts |> Array.exists (fun x -> x.Id = t.Id)
         /// Express pointer positions in the target's own coordinate space.
@@ -87,25 +90,34 @@ module Hit =
         let send (t: Target) (evt: InputEvent) = t.Handler (local t evt)
         let bubble (ts: Target[]) (evt: InputEvent) = ts |> Array.exists (fun t -> send t evt)
 
+        /// The innermost `Cursor` of `ts`.  While a button is pressed it is the cursor of what was pressed, and a hand that can grab (`Grab`) has closed on it (`Grabbing`):
+        /// the one place that says so, for every widget and every drag.
+        let cursorOf (isPressed: bool) (ts: Target[]) : CursorKind =
+            match ts |> Array.tryPick (fun t -> match t.Cursor with ValueSome k -> Some k | ValueNone -> None) with
+            | Some CursorKind.Grab when isPressed -> CursorKind.Grabbing
+            | Some k -> k
+            | None -> CursorKind.Default
+
         /// Ids of the targets currently under the pointer.
         member _.Hover = hover |> Array.map (fun t -> t.Id)
 
-        /// The cursor the pointer shows: that of the innermost `Cursor` it is over.  While a button is pressed it is the cursor of what was pressed, and a hand that can grab
-        /// (`Grab`) has closed on it (`Grabbing`): the one place that says so, for every widget and every drag.
-        member _.Cursor : CursorKind =
-            let innermost (ts: Target[]) = ts |> Array.tryPick (fun t -> match t.Cursor with ValueSome k -> Some k | ValueNone -> None)
-            if pressed.Length > 0 then
-                match innermost pressed with
-                | Some CursorKind.Grab -> CursorKind.Grabbing
-                | Some k -> k
-                | None -> CursorKind.Default
-            else defaultArg (innermost hover) CursorKind.Default
+        /// The cursor the pointer shows: that of the innermost `Cursor` it is over, as the scene was when the last event came.
+        member _.Cursor : CursorKind = if pressed.Length > 0 then cursorOf true pressed else cursorOf false hover
+
+        /// The same in `scene`, the scene of the moment.  A cursor that depends on the state (the move cross over what is selected, which the click that selects it makes true) changes
+        /// with the state, and the pointer has not moved: the router would show the one of the scene the last event met, until the next event.
+        member _.CursorIn(scene: Scene) : CursorKind =
+            match pressAt, pointer with
+            | ValueSome p, _ when pressed.Length > 0 -> cursorOf true (pick scene p)
+            | _, ValueSome p when inside -> cursorOf false (pick scene p)
+            | _ -> CursorKind.Default
 
         /// Route one event against the current resolved scene. True if a handler consumed it.
         member _.Handle(scene: Scene, evt: InputEvent) : bool =
             match evt with
             | PointerMove p ->
                 pointer <- ValueSome p
+                inside <- true
                 let now = pick scene p
                 for t in hover do if not (has now t) then send t (PointerLeave p) |> ignore
                 for t in now   do if not (has hover t) then send t (PointerEnter p) |> ignore
@@ -114,6 +126,8 @@ module Hit =
                 bubble (if pressed.Length > 0 then pressed else now) evt
             | PointerDown(p, _) ->
                 pointer <- ValueSome p
+                inside <- true
+                pressAt <- ValueSome p
                 pressed <- pick scene p
                 bubble pressed evt
             | PointerUp(p, _) ->
@@ -130,5 +144,6 @@ module Hit =
             | PointerLeave p ->
                 for t in hover do send t (PointerLeave p) |> ignore
                 hover <- [||]
+                inside <- false
                 false
             | PointerEnter _ -> false

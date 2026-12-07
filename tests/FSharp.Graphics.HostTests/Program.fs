@@ -223,6 +223,24 @@ let hitTests () =
         && (cursorAt 500.0f 500.0f = CursorKind.Grabbing)
         && (dc.Handle(withCursors (), PointerUp(v 500.0f 500.0f, 0)) |> ignore; cursorAt 210.0f 10.0f = CursorKind.Grab))
 
+    // a cursor that depends on the state (the move cross over what a click has just selected): the pointer has not moved, so the router still holds the scene the last event met
+    let mutable selected = false
+    let stateful () = Scene.cursor (if selected then CursorKind.Move else CursorKind.Default) (box 0.0f 0.0f 100.0f 100.0f blue)
+    let ds = Hit.Dispatcher()
+    check "outside the scene the scene of the moment shows the default cursor" (ds.CursorIn(stateful ()) = CursorKind.Default)
+    ds.Handle(stateful (), PointerMove(v 10.0f 10.0f)) |> ignore
+    selected <- true
+    check "the router shows the cursor of the scene that the last event met" (ds.Cursor = CursorKind.Default)
+    check "in the scene of the moment the pointer shows the one the state made" (ds.CursorIn(stateful ()) = CursorKind.Move)
+    ds.Handle(stateful (), PointerDown(v 10.0f 10.0f, 0)) |> ignore
+    selected <- false
+    check "while it is pressed it is the cursor of what was pressed, in the scene of the moment" (ds.CursorIn(stateful ()) = CursorKind.Default)
+    ds.Handle(stateful (), PointerUp(v 10.0f 10.0f, 0)) |> ignore
+    selected <- true
+    check "released, it is the one under the pointer" (ds.CursorIn(stateful ()) = CursorKind.Move)
+    ds.Handle(stateful (), PointerLeave(v 10.0f 10.0f)) |> ignore
+    check "after the pointer has left the scene nothing shows a cursor" (ds.CursorIn(stateful ()) = CursorKind.Default)
+
     // ── a picture of a scene: the drawing, and no reaction ──
     let live = Group [ Scene.cursor CursorKind.Pointer (Scene.Reactive(underCursor, box 0.0f 0.0f 100.0f 100.0f blue))
                        Scene.translate 10.0f 10.0f (Scene.semantic (Semantics.create "x" Role.Button "X") (Scene.Reactive(underCursor, box 0.0f 0.0f 20.0f 20.0f red))) ]
