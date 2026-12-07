@@ -6,11 +6,13 @@ open FSharp.Graphics.Interact
 
 let mutable private failures = 0
 let mutable private count = 0
+let mutable private firstFailure = 0
 
 let private check (name: string) (ok: bool) =
     count <- count + 1
     if not ok then
         failures <- failures + 1
+        if firstFailure = 0 then firstFailure <- count
         printfn "  FAIL  %s" name
 
 let private pt (x: float) (y: float) : Vec2 = Vec2.create (float32 x) (float32 y)
@@ -143,12 +145,177 @@ let private keyboardTests () =
     let lost = match held with Dragging (p, o, a, _) -> Dragging (p, o, a, None) | x -> x
     check "a drag over nothing goes to the first place on the way forward, the last on the way back" (target (Keyboard.step column 1 lost) = Some (1, Before) && target (Keyboard.step column -1 lost) = Some (3, After))
 
+// ---- the design engine: viewport, handles, guides, arrange, selection, gestures ----------------------------------------------------------------------------------------------------
+
+let private rc (x: float) (y: float) (w: float) (h: float) : Rect = Rect.create (float32 x) (float32 y) (float32 w) (float32 h)
+let private item (id: int) (x: float) (y: float) (w: float) (h: float) : Item = { Id = id; Bounds = rc x y w h }
+let private near (a: float32) (b: float32) : bool = abs (a - b) < 0.01f
+let private nearRect (a: Rect) (b: Rect) : bool = near a.X b.X && near a.Y b.Y && near a.W b.W && near a.H b.H
+
+let private viewportTests () =
+    let v = { Zoom = 2.0f; Pan = pt 30.0 -10.0 }
+    check "a point goes to the screen and back" (let p = pt 7.0 9.0 in let q = Viewport.toWorld v (Viewport.toScreen v p) in near q.X p.X && near q.Y p.Y)
+    check "zooming about a point keeps the point under the pointer" (
+        let a = pt 200.0 150.0
+        let before = Viewport.toWorld v a
+        let z = Viewport.zoomAt a 1.5f v
+        let after = Viewport.toWorld z a
+        near before.X after.X && near before.Y after.Y && near z.Zoom 3.0f)
+    check "the zoom stays within its limits" ((Viewport.zoomAt (pt 0.0 0.0) 1000.0f v).Zoom = Viewport.maxZoom && (Viewport.zoomAt (pt 0.0 0.0) 0.0001f v).Zoom = Viewport.minZoom)
+    check "a notch in and a notch out is where it began" (near (Viewport.wheelFactor 1.0f * Viewport.wheelFactor -1.0f) 1.0f)
+    check "the zoom steps go up and down the stops" (Viewport.stepZoom true 1.0f = 1.5f && Viewport.stepZoom false 1.0f = 0.75f && Viewport.stepZoom true 8.0f = 8.0f && Viewport.stepZoom false 0.1f = 0.1f)
+    let f = Viewport.fit (pt 1000.0 800.0) 40.0f (rc 0.0 0.0 400.0 300.0)
+    check "a small design is fitted at its own size, centred" (near f.Zoom 1.0f && near f.Pan.X 300.0f && near f.Pan.Y 250.0f)
+    let big = Viewport.fit (pt 1000.0 800.0) 40.0f (rc 0.0 0.0 2000.0 600.0)
+    check "a large one is shrunk to fit with the margin" (near big.Zoom 0.46f && (let r = Viewport.rectToScreen big (rc 0.0 0.0 2000.0 600.0) in r.X >= 39.9f && Rect.right r <= 960.1f))
+    check "the visible part of the surface" (nearRect (Viewport.visible (pt 400.0 200.0) v) (rc -15.0 5.0 200.0 100.0))
+
+let private handleTests () =
+    let r = rc 100.0 100.0 200.0 100.0
+    check "the handles sit on the frame" (let p = Handle.position r NW in near p.X 100.0f && near p.Y 100.0f && (let q = Handle.position r S in near q.X 200.0f && near q.Y 200.0f))
+    check "dragging the right side widens the frame and leaves the rest" (nearRect (Handle.resize 8.0f false false r (pt 30.0 99.0) E) (rc 100.0 100.0 230.0 100.0))
+    check "dragging the top left corner moves the corner and keeps the opposite one" (nearRect (Handle.resize 8.0f false false r (pt -20.0 -10.0) NW) (rc 80.0 90.0 220.0 110.0))
+    check "dragging the left side inwards" (nearRect (Handle.resize 8.0f false false r (pt 50.0 0.0) W) (rc 150.0 100.0 150.0 100.0))
+    check "the frame is never smaller than the minimum, and does not turn over" (nearRect (Handle.resize 8.0f false false r (pt 500.0 0.0) W) (rc 292.0 100.0 8.0 100.0))
+    check "from the middle both edges move" (nearRect (Handle.resize 8.0f false true r (pt 20.0 0.0) E) (rc 80.0 100.0 240.0 100.0))
+    check "a corner that keeps the shape follows the larger change" (nearRect (Handle.resize 8.0f true false r (pt 100.0 10.0) SE) (rc 100.0 100.0 300.0 150.0))
+    check "a side that keeps the shape scales the other axis about the middle" (nearRect (Handle.resize 8.0f true false r (pt 100.0 0.0) E) (rc 100.0 75.0 300.0 150.0))
+    check "the top left corner that keeps the shape stays on the bottom right" (let q = Handle.resize 8.0f true false r (pt -40.0 0.0) NW in near (Rect.right q) 300.0f && near (Rect.bottom q) 200.0f && near (q.W / q.H) 2.0f)
+    check "a frame of several things scales them into the new frame" (nearRect (Handle.scaleInto (rc 0.0 0.0 100.0 100.0) (rc 0.0 0.0 200.0 50.0) (rc 10.0 20.0 30.0 40.0)) (rc 20.0 10.0 60.0 20.0))
+    check "an empty frame does not divide by zero" (nearRect (Handle.scaleInto (rc 5.0 5.0 0.0 0.0) (rc 5.0 5.0 10.0 10.0) (rc 5.0 5.0 0.0 0.0)) (rc 5.0 5.0 0.0 0.0))
+    check "the cursor axes" (Handle.axis W = 0 && Handle.axis S = 1 && Handle.axis NW = 2 && Handle.axis NE = 3 && Handle.isCorner SW && not (Handle.isCorner N))
+
+let private snapTests () =
+    let others = [ rc 200.0 100.0 100.0 50.0 ]
+    check "a rectangle near the left edge of another is pulled onto it" (let d = Snap.move 6.0f 0.0f others (rc 203.0 300.0 60.0 20.0) in near d.X -3.0f && near d.Y 0.0f)
+    check "the middles line up too" (let d = Snap.move 6.0f 0.0f others (rc 244.0 300.0 20.0 20.0) in near d.X -4.0f)
+    check "out of reach nothing moves" (let d = Snap.move 6.0f 0.0f others (rc 330.0 300.0 20.0 20.0) in near d.X 0.0f && near d.Y 0.0f)
+    check "the nearest of several lines wins" (let d = Snap.move 6.0f 0.0f [ rc 100.0 0.0 10.0 10.0; rc 104.0 0.0 10.0 10.0 ] (rc 103.0 50.0 30.0 10.0) in near d.X 1.0f)
+    check "with no guide in reach the corner goes to the grid" (let d = Snap.move 6.0f 8.0f [] (rc 13.0 21.0 30.0 10.0) in near d.X 3.0f && near d.Y 3.0f)
+    check "a guide is stronger than the grid" (let d = Snap.move 6.0f 8.0f others (rc 203.0 301.0 60.0 20.0) in near d.X -3.0f)
+    let g = Snap.guides others (rc 200.0 300.0 60.0 20.0)
+    check "the guide of a shared left edge runs across both rectangles" (g |> List.exists (fun x -> x.Vertical && near x.At 200.0f && near x.From 100.0f && near x.To 320.0f))
+    check "nothing aligned, no guides" ((Snap.guides others (rc 500.0 500.0 10.0 10.0)).IsEmpty)
+    check "two rectangles on one line make one guide" ((Snap.guides [ rc 200.0 0.0 10.0 10.0; rc 200.0 100.0 10.0 10.0 ] (rc 200.0 200.0 10.0 10.0) |> List.filter (fun x -> x.Vertical && near x.At 200.0f)).Length = 1)
+    let e = Snap.edges 6.0f 0.0f others E (rc 100.0 100.0 97.0 50.0)
+    check "a side that is dragged is pulled onto a line, the other side stays" (near e.X 100.0f && near (Rect.right e) 200.0f)
+    let c = Snap.edges 6.0f 0.0f [ rc 0.0 0.0 100.0 100.0 ] SE (rc 10.0 10.0 87.0 92.0)
+    check "a corner pulls both of its edges" (near (Rect.right c) 100.0f && near (Rect.bottom c) 100.0f && near c.X 10.0f)
+
+let private arrangeTests () =
+    let items = [ item 1 10.0 10.0 40.0 20.0; item 2 100.0 50.0 60.0 40.0; item 3 30.0 120.0 20.0 20.0 ]
+    let at (id: int) (xs: Item list) = (xs |> List.find (fun i -> i.Id = id)).Bounds
+    check "the bounds of several items" (nearRect (Arrange.bounds items) (rc 10.0 10.0 150.0 130.0))
+    check "left aligns to the leftmost" (Arrange.align AlignLeft items |> List.forall (fun i -> near i.Bounds.X 10.0f))
+    check "right aligns to the rightmost" (Arrange.align AlignRight items |> List.forall (fun i -> near (Rect.right i.Bounds) 160.0f))
+    check "centre aligns the middles" (Arrange.align AlignCentre items |> List.forall (fun i -> near (i.Bounds.X + i.Bounds.W * 0.5f) 85.0f))
+    check "top, middle and bottom" (Arrange.align AlignTop items |> List.forall (fun i -> near i.Bounds.Y 10.0f)
+                                    && Arrange.align AlignMiddle items |> List.forall (fun i -> near (i.Bounds.Y + i.Bounds.H * 0.5f) 75.0f)
+                                    && Arrange.align AlignBottom items |> List.forall (fun i -> near (Rect.bottom i.Bounds) 140.0f))
+    check "aligning keeps the other axis and the size" (let a = Arrange.align AlignLeft items in near (at 2 a).Y 50.0f && near (at 2 a).W 60.0f)
+    check "one item alone is not moved by align, but is by align in a frame" (Arrange.align AlignLeft [ item 1 10.0 10.0 40.0 20.0 ] = [ item 1 10.0 10.0 40.0 20.0 ]
+                                                                               && nearRect (Arrange.alignIn (rc 0.0 0.0 200.0 100.0) AlignCentre [ item 1 10.0 10.0 40.0 20.0 ] |> List.head).Bounds (rc 80.0 10.0 40.0 20.0))
+    // 10..50, 100..160, 30..50 in x: sorted 1 (10), 3 (30), 2 (100); sizes 40, 20, 60; span 10..160; gap = (150 - 120) / 2 = 15
+    let d = Arrange.distribute true items
+    check "distribute spreads equal gaps between the outer two, which stay" (near (at 1 d).X 10.0f && near (at 2 d).X 100.0f && near (at 3 d).X 65.0f && near ((at 3 d).X - Rect.right (at 1 d)) (((at 2 d).X - Rect.right (at 3 d)) ))
+    check "fewer than three are not distributed" (Arrange.distribute true (List.take 2 items) = List.take 2 items)
+    check "nudge moves them all by the same amount" (Arrange.nudge (pt 5.0 -5.0) items |> List.forall2 (fun (a: Item) (b: Item) -> near (b.Bounds.X - a.Bounds.X) 5.0f && near (b.Bounds.Y - a.Bounds.Y) -5.0f) items)
+
+let private selectionTests () =
+    check "a click on an item selects it alone" (Selection.click false (Some 2) [ 1 ] = [ 2 ])
+    check "a click on an item that is selected keeps the selection, so that all can be dragged" (Selection.click false (Some 2) [ 1; 2; 3 ] = [ 1; 2; 3 ])
+    check "shift adds an item" (Selection.click true (Some 3) [ 1 ] = [ 1; 3 ])
+    check "shift takes a selected item out" (Selection.click true (Some 1) [ 1; 3 ] = [ 3 ])
+    check "a click on nothing empties it, shift leaves it" (Selection.click false None [ 1; 2 ] = [] && Selection.click true None [ 1; 2 ] = [ 1; 2 ])
+    check "a click without a drag on one of several narrows to it" (Selection.narrow false 2 [ 1; 2; 3 ] = [ 2 ] && Selection.narrow true 2 [ 1; 2; 3 ] = [ 1; 2; 3 ] && Selection.narrow false 2 [ 2 ] = [ 2 ])
+    let items = [ item 1 0.0 0.0 50.0 50.0; item 2 100.0 0.0 50.0 50.0; item 3 0.0 100.0 50.0 50.0 ]
+    check "a marquee selects what it touches" (Selection.within false [] (rc 40.0 10.0 70.0 20.0) items = [ 1; 2 ])
+    check "a marquee that touches nothing selects nothing" (Selection.within false [ 3 ] (rc 300.0 300.0 10.0 10.0) items = [])
+    check "an additive marquee keeps what was selected" (Selection.within true [ 3 ] (rc 40.0 10.0 70.0 20.0) items = [ 3; 1; 2 ])
+    check "an additive marquee drops what is gone" (Selection.within true [ 9 ] (rc 40.0 10.0 70.0 20.0) items = [ 1; 2 ])
+    check "the topmost item at a point is the last one" (Selection.topAt (pt 10.0 10.0) [ item 1 0.0 0.0 50.0 50.0; item 2 5.0 5.0 50.0 50.0 ] = Some 2 && Selection.topAt (pt 500.0 5.0) items = None)
+
+let private rotationTests () =
+    let c = pt 100.0 100.0
+    check "the angle of a point seen from the centre: up is 0, right 90, down 180, left 270" (
+        near (Rotation.degrees c (pt 100.0 50.0)) 0.0f && near (Rotation.degrees c (pt 150.0 100.0)) 90.0f
+        && near (Rotation.degrees c (pt 100.0 150.0)) 180.0f && near (Rotation.degrees c (pt 50.0 100.0)) 270.0f)
+    check "an angle is brought into a turn, and to a step" (near (Rotation.normalise 0.0f 370.0f) 10.0f && near (Rotation.normalise 0.0f -10.0f) 350.0f && near (Rotation.normalise 15.0f 38.0f) 45.0f && near (Rotation.normalise 15.0f 359.0f) 0.0f)
+    check "the modifier bits" (Modifiers.ofMask 0 = Modifiers.none && (Modifiers.ofMask 7).Shift && (Modifiers.ofMask 2).Ctrl && not (Modifiers.ofMask 2).Alt && (Modifiers.ofMask 4).Alt)
+
+let private gestureTests () =
+    let cfg : Gesture.Config = { Reach = 6.0f; Grid = 0.0f; MinSize = 8.0f; Targets = [] }
+    let items = [ item 1 100.0 100.0 50.0 50.0; item 2 300.0 100.0 50.0 50.0; item 3 100.0 300.0 50.0 50.0 ]
+    let one = [ item 1 100.0 100.0 50.0 50.0 ]
+    // a move
+    let g0 = Gesture.move (pt 120.0 120.0) one
+    let g1, p1 = Gesture.drag cfg Modifiers.none items (pt 160.0 180.0) g0
+    check "a move follows the pointer" (nearRect (List.head p1.Items).Bounds (rc 140.0 160.0 50.0 50.0) && p1.Guides.IsEmpty)
+    check "the pointer has moved beyond the slop" (Gesture.moved 1.0f g1 && not (Gesture.moved 1.0f g0))
+    let at (zoom: float32) (x: float) = Gesture.moved zoom (fst (Gesture.drag cfg Modifiers.none items (pt x 120.0) g0))
+    check "the slop is the same on the screen at any zoom (3 pixels)" (not (at 2.0f 121.0) && at 2.0f 122.0 && not (at 0.5f 124.0) && at 0.5f 127.0)
+    let _, p2 = Gesture.drag cfg Modifiers.none items (pt 321.0 220.0) g0
+    check "a move is pulled onto the edge of another item and shows the guide" (nearRect (List.head p2.Items).Bounds (rc 300.0 200.0 50.0 50.0) && p2.Guides |> List.exists (fun g -> g.Vertical && near g.At 300.0f))
+    let _, p3 = Gesture.drag cfg { Modifiers.none with Ctrl = true } items (pt 321.0 220.0) g0
+    check "Ctrl switches the pull off" (nearRect (List.head p3.Items).Bounds (rc 301.0 200.0 50.0 50.0) && p3.Guides.IsEmpty)
+    let _, p4 = Gesture.drag cfg { Modifiers.none with Shift = true } items (pt 190.0 130.0) g0
+    check "Shift keeps a move to the axis that moved more" (nearRect (List.head p4.Items).Bounds (rc 170.0 100.0 50.0 50.0))
+    let gridCfg = { cfg with Grid = 8.0f }
+    let _, p5 = Gesture.drag gridCfg Modifiers.none [ item 1 100.0 100.0 50.0 50.0 ] (pt 125.0 123.0) g0
+    check "a move with no guide in reach goes to the grid" (let b = (List.head p5.Items).Bounds in near (b.X % 8.0f) 0.0f && near (b.Y % 8.0f) 0.0f)
+    // the page's edges are targets too
+    let paged = { cfg with Targets = [ rc 0.0 0.0 400.0 600.0 ] }
+    let _, p6 = Gesture.drag paged Modifiers.none one (pt 22.0 120.0) g0
+    check "a move is pulled onto the edge of the page" (near (List.head p6.Items).Bounds.X 0.0f)
+    // a group moves as one
+    let pair = [ item 1 100.0 100.0 50.0 50.0; item 3 100.0 300.0 50.0 50.0 ]
+    let _, p7 = Gesture.drag cfg Modifiers.none items (pt 140.0 130.0) (Gesture.move (pt 120.0 120.0) pair)
+    check "several items move by the same amount and keep their distances" (p7.Items |> List.map (fun i -> i.Bounds.X) = [ 120.0f; 120.0f ] && near (p7.Items.[1].Bounds.Y - p7.Items.[0].Bounds.Y) 200.0f)
+    // a resize
+    let r0 = Gesture.resize E (pt 150.0 125.0) one
+    let _, q1 = Gesture.drag cfg Modifiers.none items (pt 190.0 125.0) r0
+    check "a resize moves the edge of the handle" (nearRect (List.head q1.Items).Bounds (rc 100.0 100.0 90.0 50.0))
+    let _, q2 = Gesture.drag cfg Modifiers.none items (pt 297.0 125.0) r0
+    check "a resize is pulled onto a guide" (near (Rect.right (List.head q2.Items).Bounds) 300.0f)
+    let _, q3 = Gesture.drag cfg { Modifiers.none with Shift = true } items (pt 250.0 125.0) (Gesture.resize SE (pt 150.0 150.0) one)
+    check "Shift keeps the shape in a resize" (let b = (List.head q3.Items).Bounds in near b.W b.H && b.W > 50.0f)
+    let both = [ item 1 100.0 100.0 50.0 50.0; item 2 200.0 100.0 100.0 50.0 ]
+    let _, q4 = Gesture.drag cfg Modifiers.none items (pt 500.0 125.0) (Gesture.resize E (pt 300.0 125.0) both)
+    check "the frame of several is resized as one: positions and widths scale" (
+        let b0, b1 = q4.Items.[0].Bounds, q4.Items.[1].Bounds
+        near b0.X 100.0f && near (Rect.right b1) 500.0f && near (b0.W / 50.0f) (b1.W / 100.0f))
+    // a marquee
+    let m0 = Gesture.marquee (pt 50.0 50.0) false []
+    let m1, mp = Gesture.drag cfg Modifiers.none items (pt 20.0 20.0) m0
+    check "a marquee is the rectangle between the press and the pointer, whichever way it was dragged" (mp.Box = Some (rc 20.0 20.0 30.0 30.0) && mp.Items.IsEmpty && Gesture.moved 1.0f m1)
+    // a rotation
+    let t0 = Gesture.rotate (pt 100.0 100.0) (pt 100.0 50.0) 10.0f
+    let _, t1 = Gesture.drag cfg Modifiers.none items (pt 150.0 100.0) t0
+    check "a rotation adds the turn of the pointer to the angle the item had" (match t1.Angle with Some a -> near a 100.0f | None -> false)
+    let _, t2 = Gesture.drag cfg { Modifiers.none with Shift = true } items (pt 150.0 90.0) t0
+    check "Shift turns by 15 degrees" (match t2.Angle with Some a -> near (a % 15.0f) 0.0f | None -> false)
+    check "nothing happens with no gesture" (let g, p = Gesture.drag cfg Modifiers.none items (pt 1.0 1.0) NoGesture in g = NoGesture && p = Gesture.none && not (Gesture.isActive g))
+    check "the preview without a new position is the same as the last drag" (let g, p = Gesture.drag cfg Modifiers.none items (pt 160.0 180.0) g0 in Gesture.preview cfg Modifiers.none items g = p)
+
+let private designTests () =
+    viewportTests ()
+    handleTests ()
+    snapTests ()
+    arrangeTests ()
+    selectionTests ()
+    rotationTests ()
+    gestureTests ()
+
 let run () : int =
+    count <- 0
+    failures <- 0
+    firstFailure <- 0
     dropTests ()
     keyboardTests ()
     propertyTests ()
     sessionTests ()
     scrollTests ()
+    designTests ()
     printfn "%d checks, %d failed" count failures
     failures
 
@@ -156,6 +323,8 @@ let run () : int =
 let interact_run () : int = run ()
 /// how many checks the last run made (the host checks that it is not zero)
 let interact_checks () : int = count
+/// the number of the first check that failed, in the order the .NET run prints them (0: none)
+let interact_first_failure () : int = firstFailure
 #else
 [<EntryPoint>]
 let main _ = if run () = 0 then 0 else 1
