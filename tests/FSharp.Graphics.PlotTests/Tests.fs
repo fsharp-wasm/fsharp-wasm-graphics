@@ -537,6 +537,23 @@ let drawTests () =
     let bare = Plot.plan view (Plot.create |> Plot.categories cats |> Plot.bars "x" [ 1.0; 3.0; 2.0 ] |> Plot.annotate (HLine(2.0, "", Color.Red)))
     check "annotation: a line with no label has none" ((textsOf (bare.Front bare.Target.Domains)).Length = 0)
 
+    // beyond the axis it is out of sight: not a line over the labels around the plot, not a label over the legend
+    let drawn (spec: Spec) : int * int =
+        let p = Plot.plan view spec
+        (leaves 0.0f 0.0f None (p.Chrome p.Target.Domains)).Length, (textsOf (p.Front p.Target.Domains)).Length
+    let plain = Plot.create |> Plot.categories cats |> Plot.bars "x" [ 1.0; 3.0; 2.0 ]
+    let (plainShapes, _) = drawn plain
+    let beyond (a: Annotation) = drawn (plain |> Plot.annotate a)
+    check "annotation: a line inside the axis is drawn, with its label" (drawn (plain |> Plot.annotate (HLine(2.0, "limit", Color.Red))) = (plainShapes + 1, 1))
+    check "annotation: a line above the axis is not drawn, and neither is its label" (beyond (HLine(1000.0, "high", Color.Red)) = (plainShapes, 0))
+    check "annotation: a line below the axis is not drawn, and neither is its label" (beyond (HLine(-1000.0, "low", Color.Red)) = (plainShapes, 0))
+    check "annotation: a band wholly beyond the axis is not drawn" (beyond (YBand(500.0, 900.0, Color.Red)) = (plainShapes, 0))
+    let cut = Plot.plan view (plain |> Plot.annotate (YBand(2.0, 1000.0, Color.Red)))
+    let cutBoxes = leaves 0.0f 0.0f None (cut.Chrome cut.Target.Domains) |> List.choose (fun (_, l) -> match l with Shape p -> Some(Shapes.bounds p) | _ -> None)
+    check "annotation: a band that reaches past the axis is cut at the plot's edge" (cutBoxes |> List.exists (fun b -> near 0.5f b.X cut.Plot.X && near 0.5f b.W cut.Plot.W && near 0.5f b.Y cut.Plot.Y && b.H > 2.0f && b.H < cut.Plot.H - 1.0f))
+    let xyBeyond = Plot.plan view (Plot.create |> Plot.lineXY "x" [ 0.0; 5.0; 10.0 ] [ 1.0; 2.0; 3.0 ] |> Plot.annotate (VLine(500.0, "later", Color.Red)))
+    check "annotation: a vertical line beyond the x axis is not drawn" ((textsOf (xyBeyond.Front xyBeyond.Target.Domains)).Length = 0)
+
     // a text that is bigger than the theme's is not cut: the box it is written in is as wide as the text is at its own size
     let wide (spec: Spec) (text: string) : bool =
         let (_, s) = frameOf spec

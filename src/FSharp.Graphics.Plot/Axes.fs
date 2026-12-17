@@ -154,6 +154,18 @@ module Axes =
         let bottom = th.TextPx * 2.4f + (if (if spec.Horizontal then spec.Y.Title else spec.X.Title) <> "" then th.TextPx * 1.8f else 0.0f)
         [| left; right; bottom; 8.0f |]
 
+    /// Whether an annotation reaches into the plot. A limit beyond the axis is out of sight: painted anyway, it would lie over the labels and the legend around the plot.
+    let inPlot (s: Space) (numericX: bool) (a: Annotation) : bool =
+        let p = s.Plot
+        let within (lo: float32) (hi: float32) (v: float32) = v >= lo - 0.5f && v <= hi + 0.5f
+        match a with
+        | HLine(v, _, _) -> within p.Y (p.Y + p.H) (Space.along s 1 v)
+        | VLine(v, _, _) -> numericX && within p.X (p.X + p.W) (Space.along s 0 v)
+        | YBand(lo, hi, _) ->
+            let a = Space.along s 1 lo
+            let b = Space.along s 1 hi
+            min a b < p.Y + p.H && max a b > p.Y
+
     /// The plot's background, its grid, the labels of its axes and the annotations: all that stands behind the marks of a cartesian chart.
     let chrome (th: Theme) (spec: Spec) (cats: string[]) (numericX: bool) (hasY2: bool) (s: Space) : Scene =
         let p = s.Plot
@@ -163,15 +175,17 @@ module Axes =
         let bottomTitle = if s.Horizontal then spec.Y.Title else spec.X.Title
         let leftTitle = if s.Horizontal then spec.X.Title else spec.Y.Title
         let annotation (a: Annotation) : Scene =
-            if s.Horizontal then Empty
+            if s.Horizontal || not (inPlot s numericX a) then Empty
             else
                 match a with
                 | HLine(v, _, c) -> Parts.box p.X (MathF.Round(Space.along s 1 v)) p.W 1.0f c
-                | VLine(v, _, c) -> if numericX then Parts.box (MathF.Round(Space.along s 0 v)) p.Y 1.0f p.H c else Empty
+                | VLine(v, _, c) -> Parts.box (MathF.Round(Space.along s 0 v)) p.Y 1.0f p.H c
                 | YBand(lo, hi, c) ->
+                    // a band that reaches past the axis is cut at the plot's edge
                     let a = Space.along s 1 lo
                     let b = Space.along s 1 hi
-                    Parts.box p.X (min a b) p.W (abs (b - a)) (Color.withAlpha 0.16f c)
+                    let top = max p.Y (min a b)
+                    Parts.box p.X top p.W (min (p.Y + p.H) (max a b) - top) (Color.withAlpha 0.16f c)
         Group [ Parts.box p.X p.Y p.W p.H th.Plot
                 (if numericX && not s.Horizontal then tickAxis th s 0 2 spec.X.Grid spec.X.Format else Empty)
                 tickAxis th s 1 valueSide spec.Y.Grid spec.Y.Format
@@ -190,10 +204,11 @@ module Axes =
             let w = textWidthAt th.TextPx label + 14.0f
             let h = th.TextPx * 1.7f
             let left = max p.X (min (p.X + p.W - w) (if right then x - w else x))
+            let y = max p.Y (min (p.Y + p.H - h) y)
             Group [ Shape(Shapes.rectFull (Rect.create left y w h, CornerRadius.all 4.0f, Solid(Color.withAlpha 0.92f th.Background), Some(Stroke.solid (Color.withAlpha 0.6f c) 1.0f), None))
                     Parts.text th th.TextPx c TextAlign.Center left (y + th.TextPx * 0.1f) w label ]
         let label (a: Annotation) : Scene =
-            if s.Horizontal then Empty
+            if s.Horizontal || not (inPlot s numericX a) then Empty
             else
                 match a with
                 | HLine(v, text, c) when text <> "" -> tag true (p.X + p.W - 6.0f) (MathF.Round(Space.along s 1 v) - th.TextPx * 1.9f) c text
