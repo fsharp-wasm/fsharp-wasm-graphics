@@ -187,17 +187,21 @@ module Damage =
         | PushClip _ | PushTransform _ | PushLayer _ | PopClip | PopTransform | PopLayer -> true
         | _ -> false
 
-    /// How many pushes a stretch of commands leaves open (negative: more pops than pushes), and how low that count goes on the way.
-    let private depth (cs: ResizeArray<DrawCommand>) (from: int) (upTo: int) : struct (int * int) =
-        let mutable d = 0
-        let mutable lowest = 0
-        for i in from .. upTo - 1 do
-            match cs.[i] with
-            | PushClip _ | PushTransform _ | PushLayer _ -> d <- d + 1
-            | PopClip | PopTransform | PopLayer -> d <- d - 1
-            | _ -> ()
-            if d < lowest then lowest <- d
-        struct (d, lowest)
+    /// Boxes in the dozens (an icon of fifty paths, every one of them changed) are first put together by where they lie: the ones whose centres are in one cell of a grid over the canvas are one
+    /// box, so that what is left to merge is a few hundred boxes at most, and the boxes of one icon do not become the union of everything that changed on the canvas.
+    let private bucket (canvas: Rect) (boxes: ResizeArray<Rect>) : ResizeArray<Rect> =
+        let n = 16
+        let cells : Rect voption[] = Array.create (n * n) ValueNone
+        let cell (v: float32) (origin: float32) (extent: float32) = max 0 (min (n - 1) (int ((v - origin) / (max extent 1.0f) * float32 n)))
+        for r in boxes do
+            let i = cell (r.Y + r.H * 0.5f) canvas.Y canvas.H * n + cell (r.X + r.W * 0.5f) canvas.X canvas.W
+            cells.[i] <- (match cells.[i] with ValueSome u -> ValueSome (union u r) | ValueNone -> ValueSome r)
+        let out = ResizeArray<Rect>()
+        for c in cells do
+            match c with
+            | ValueSome r -> out.Add r
+            | ValueNone -> ()
+        out
 
     /// The change that a set of boxes is: each cut to the canvas, merged, and none at all or too much of it handled as such.
     let private regionsOf (boxes: ResizeArray<Rect>) (canvas: Rect) : Change =
@@ -210,20 +214,97 @@ module Damage =
             if x1 > x0 && y1 > y0 then cut.Add(Rect.create x0 y0 (x1 - x0) (y1 - y0))
         if cut.Count = 0 then Nothing
         else
-            let merged = if cut.Count > 64 then ResizeArray<Rect>([ Seq.reduce union cut ]) else merge cut
+            let merged = merge (if cut.Count > 64 then bucket canvas cut else cut)
             let merged = fewer mostRegions merged
             let mutable total = 0.0f
             for r in merged do total <- total + area r
             if total > wholeShare * area canvas then Everything else Regions (merged.ToArray())
 
-    /// Compare the commands of the frame before with the ones of this frame.  What is the same at the start and at the end is the same picture; what lies between is what changed.
+    /// The pushes a frame has open at a point of its list.  Two frames at points that have the same ones open draw what comes next in the same way (the same transform, clip and layers).
+    let private openAfter (opened: DrawCommand list) (c: DrawCommand) : DrawCommand list =
+        match c with
+        | PushClip _ | PushTransform _ | PushLayer _ -> c :: opened
+        | PopClip | PopTransform | PopLayer -> (match opened with _ :: rest -> rest | [] -> [])
+        | _ -> opened
+
+    let rec private sameOpen (a: DrawCommand list) (b: DrawCommand list) : bool =
+        match a, b with
+        | [], [] -> true
+        | x :: xs, y :: ys -> same x y && (obj.ReferenceEquals(xs, ys) || sameOpen xs ys)
+        | _ -> false
+
+    /// What a list of commands has done to the canvas up to a point, as a frame replays it: the state that `reach` needs, and the pushes that are open.
+    type private Replay(st: State, stack: ResizeArray<State>, opened: DrawCommand list) =
+        let mutable st = st
+        let stack = ResizeArray<State>(stack)
+        let mutable opened = opened
+        member _.State = st
+        member _.Open = opened
+        member _.Step(c: DrawCommand) =
+            st <- advance stack st c
+            opened <- openAfter opened c
+        member _.Copy() = Replay(st, stack, opened)
+        /// Is the canvas in the same state as it is in `other`, so that the same commands draw the same from here on?
+        member _.Agrees(other: Replay) = sameOpen opened other.Open
+
+    /// How many equal commands in a row bring the two frames in step again after a change.  Fewer would match by chance (a run of identical lines), more would join two changes that a
+    /// short stretch of the same commands separates.
+    let private inStepFor = 8
+    /// How far a change may reach on either side (in commands) before the frames are not taken to be in step again: the rest of the frame is the change then.
+    let private farthest = 128
+
+    /// Do the commands of the two frames from `i` and `j` on agree for a run, or end together (the end of the part that is compared)?
+    let private inStep (before: ResizeArray<DrawCommand>) (i: int) (na: int) (after: ResizeArray<DrawCommand>) (j: int) (nb: int) : bool =
+        let mutable k = 0
+        let mutable ok = true
+        let mutable fin = false
+        while ok && not fin && k < inStepFor do
+            if i + k = na && j + k = nb then fin <- true
+            elif i + k >= na || j + k >= nb || not (same before.[i + k] after.[j + k]) then ok <- false
+            else k <- k + 1
+        ok
+
+    /// Where the two frames differ, as stretches `before.[i0 .. i1)` against `after.[j0 .. j1)`, in order, between `from` and the ends `na` and `nb`.  After a difference the next place where
+    /// the frames agree again for a run is found (the nearest by the commands skipped on both sides), so that a hover far up in the list and the text of a status bar far down in it are two
+    /// stretches and not one that holds the whole scene between.
+    let private stretches (before: ResizeArray<DrawCommand>) (after: ResizeArray<DrawCommand>) (from: int) (na: int) (nb: int) : ResizeArray<struct (int * int * int * int)> =
+        let found = ResizeArray<struct (int * int * int * int)>()
+        let mutable i = from
+        let mutable j = from
+        while i < na || j < nb do
+            if i < na && j < nb && same before.[i] after.[j] then
+                i <- i + 1
+                j <- j + 1
+            else
+                let mutable a = -1
+                let mutable b = -1
+                let mutable s = 1
+                while a < 0 && s <= 2 * farthest do
+                    let mutable x = max 0 (s - farthest)
+                    while a < 0 && x <= min s farthest do
+                        if i + x <= na && j + (s - x) <= nb && inStep before (i + x) na after (j + (s - x)) nb then
+                            a <- x
+                            b <- s - x
+                        else x <- x + 1
+                    s <- s + 1
+                // no place to be in step again within reach: the rest of the frame is the change
+                if a < 0 then
+                    a <- na - i
+                    b <- nb - j
+                found.Add(struct (i, i + a, j, j + b))
+                i <- i + a
+                j <- j + b
+        found
+
+    /// Compare the commands of the frame before with the ones of this frame.  What is the same at the start and at the end is the same picture; what lies between is cut into the stretches
+    /// where the frames differ (`stretches`), and each is one of two kinds.
     ///
-    /// When the stretch between has as many commands in both frames, and what differs in it are drawing commands set against drawing commands, the structure (every push and pop) is the same
+    /// When a stretch has as many commands in both frames, and what differs in it are drawing commands set against drawing commands, the structure (every push and pop) is the same
     /// and only those commands changed: their boxes, before and now, are the regions (two buttons far apart are two regions; what lies between them is not touched).
     ///
-    /// Otherwise the stretch is taken as a whole, which holds only when its commands leave the state as they found it, every push meeting its pop: a changed push draws everything up to its pop, in
-    /// the part that is the same, differently.  So the stretch is taken on to the pop of such a push (the same commands in both frames), and the box of everything in it, before and now, is the
-    /// region.  When no pop can be found like that, or the two frames do not open the same pushes, the whole canvas is drawn.
+    /// Otherwise the two frames are replayed side by side from the stretch on, until they have the same pushes open again: a changed push draws everything up to its pop differently, in
+    /// the part that is the same, and a pop that closes what the stretch did not open leaves the canvas as the frame before did not.  What each of the two draws on the way (the stretches that lie on
+    /// the way are one with it), before and now, is the region.  When they do not agree again before the end of the frames, the whole canvas is drawn.
     let between (before: ResizeArray<DrawCommand>) (after: ResizeArray<DrawCommand>) (canvas: Rect) : Change =
         let na = before.Count
         let nb = after.Count
@@ -233,44 +314,64 @@ module Damage =
         else
             let mutable q = 0
             while q < na - p && q < nb - p && same before.[na - 1 - q] after.[nb - 1 - q] do q <- q + 1
-            let stack = ResizeArray<State>()
-            let mutable st = initial
-            for i in 0 .. p - 1 do st <- advance stack st after.[i]
+            let hs = stretches before after p (na - q) (nb - q)
             let boxes = ResizeArray<Rect>()
-            let mutable pairs = na - q - p = nb - q - p
-            if pairs then
-                for i in p .. na - q - 1 do
-                    if not (same before.[i] after.[i]) && (isState before.[i] || isState after.[i]) then pairs <- false
-            if pairs then
-                for i in p .. na - q - 1 do
-                    if not (same before.[i] after.[i]) then
-                        (match reach st before.[i] with ValueSome r -> boxes.Add r | ValueNone -> ())
-                        (match reach st after.[i] with ValueSome r -> boxes.Add r | ValueNone -> ())
-                    st <- advance stack st after.[i]
-                regionsOf boxes canvas
-            else
-                let struct (openedBefore, lowestBefore) = depth before p (na - q)
-                let struct (openedAfter, lowestAfter) = depth after p (nb - q)
-                // take the common end in, up to the pop that closes what the changed commands opened
-                let mutable e = 0
-                let mutable ok = lowestBefore >= 0 && lowestAfter >= 0 && openedBefore = openedAfter
-                if ok && openedBefore > 0 then
-                    let mutable open' = openedBefore
-                    while open' > 0 && e < q do
-                        (match before.[na - q + e] with
-                         | PushClip _ | PushTransform _ | PushLayer _ -> open' <- open' + 1
-                         | PopClip | PopTransform | PopLayer -> open' <- open' - 1
-                         | _ -> ())
-                        e <- e + 1
-                    if open' <> 0 then ok <- false
-                if not ok then Everything
+            let box (r: Replay) (c: DrawCommand) =
+                match reach r.State c with
+                | ValueSome b -> boxes.Add b
+                | ValueNone -> ()
+            let mutable ok = true
+            // the frame as replayed up to `cj` in this frame (the frame before did the same up to the start of the stretch: what lies before it is the same)
+            let mutable now = Replay(initial, ResizeArray<State>(), [])
+            let mutable cj = 0
+            let mutable k = 0
+            while ok && k < hs.Count do
+                let struct (i0, i1, j0, j1) = hs.[k]
+                k <- k + 1
+                while cj < j0 do
+                    now.Step after.[cj]
+                    cj <- cj + 1
+                // as many commands on each side, and no state command among the ones that differ
+                let mutable pairs = i1 - i0 = j1 - j0
+                if pairs then
+                    for t in 0 .. i1 - i0 - 1 do
+                        if not (same before.[i0 + t] after.[j0 + t]) && (isState before.[i0 + t] || isState after.[j0 + t]) then pairs <- false
+                if pairs then
+                    for t in 0 .. i1 - i0 - 1 do
+                        if not (same before.[i0 + t] after.[j0 + t]) then
+                            box now before.[i0 + t]
+                            box now after.[j0 + t]
+                        now.Step after.[j0 + t]
+                    cj <- j1
                 else
-                    for (cs, upTo) in [ (before, na - q + e); (after, nb - q + e) ] do
-                        let local = ResizeArray<State>(stack)
-                        let mutable s = st
-                        for i in p .. upTo - 1 do
-                            match reach s cs.[i] with
-                            | ValueSome r -> boxes.Add r
-                            | ValueNone -> ()
-                            s <- advance local s cs.[i]
-                    regionsOf boxes canvas
+                    let b = now.Copy()
+                    let a = now.Copy()
+                    let replay (side: Replay) (cs: ResizeArray<DrawCommand>) (from: int) (upTo: int) =
+                        for t in from .. upTo - 1 do
+                            box side cs.[t]
+                            side.Step cs.[t]
+                    replay b before i0 i1
+                    replay a after j0 j1
+                    let mutable ei = i1
+                    let mutable ej = j1
+                    while ok && not (a.Agrees b) do
+                        if k < hs.Count && (let struct (n0, _, _, _) = hs.[k] in n0 = ei) then
+                            // the next stretch is the next thing the frames do
+                            let struct (_, n1, _, m1) = hs.[k]
+                            replay b before ei n1
+                            replay a after ej m1
+                            ei <- n1
+                            ej <- m1
+                            k <- k + 1
+                        elif ei < na && ej < nb && (k >= hs.Count || ei < (let struct (n0, _, _, _) = hs.[k] in n0)) then
+                            // a command that is the same in both
+                            box b before.[ei]
+                            box a after.[ej]
+                            b.Step before.[ei]
+                            a.Step after.[ej]
+                            ei <- ei + 1
+                            ej <- ej + 1
+                        else ok <- false
+                    now <- a
+                    cj <- ej
+            if ok then regionsOf boxes canvas else Everything

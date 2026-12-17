@@ -19,6 +19,7 @@ let private rect (x: float32) (y: float32) (w: float32) (h: float32) (fill: Colo
     Rectangle { Bounds = Rect.create x y w h; Radius = CornerRadius.zero; Fill = Solid fill; Stroke = None; Shadow = None }
 let private list (cs: DrawCommand list) : ResizeArray<DrawCommand> = ResizeArray<DrawCommand>(cs)
 let private draw (s: PrimitiveShape) : DrawCommand list = DrawList.fromShape s
+let private area (r: Rect) : float32 = r.W * r.H
 let private covers (r: Rect) (inner: Rect) = r.X <= inner.X && r.Y <= inner.Y && r.X + r.W >= inner.X + inner.W && r.Y + r.H >= inner.Y + inner.H
 
 /// the one region of a change that has exactly one
@@ -152,8 +153,106 @@ let tests () =
                                                             | ValueNone -> false)
     check "a command that changes the state draws nothing" (Damage.reach st PopClip = ValueNone && Damage.reach st (PushTransform Mat3x2.identity) = ValueNone)
 
+/// A scene as a tree of rectangles on a grid of 10 px cells, flattened to the commands of a frame: what the host would draw.
+type private Item =
+    | Box of x: int * y: int * w: int * h: int * colour: int
+    | Group of dx: int * dy: int * items: Item list
+
+let private paintOf (c: int) : Paint = Solid { R = byte (c * 40 + 10); G = byte (c * 70 + 5); B = byte (255 - c * 30); A = 255uy }
+
+let rec private commandsOf (items: Item list) : DrawCommand list =
+    items |> List.collect (function
+        | Box(x, y, w, h, c) -> [ DrawRect(Rect.create (float32 x * 10.0f) (float32 y * 10.0f) (float32 w * 10.0f) (float32 h * 10.0f), CornerRadius.zero, paintOf c) ]
+        | Group(dx, dy, inner) -> [ PushTransform (Mat3x2.translation (float32 dx * 10.0f) (float32 dy * 10.0f)) ] @ commandsOf inner @ [ PopTransform ])
+
+/// The canvas as the grid of cells it comes out as: later commands over earlier ones, a transform moves what is drawn under it.
+let private rasterise (items: Item list) : int[] =
+    let cells = Array.create (100 * 70) -1
+    let rec go (ox: int) (oy: int) (items: Item list) =
+        for it in items do
+            match it with
+            | Box(x, y, w, h, c) ->
+                for cy in max 0 (oy + y) .. min 69 (oy + y + h - 1) do
+                    for cx in max 0 (ox + x) .. min 99 (ox + x + w - 1) do cells.[cy * 100 + cx] <- c
+            | Group(dx, dy, inner) -> go (ox + dx) (oy + dy) inner
+    go 0 0 items
+    cells
+
+let private inside (rs: Rect array) (cell: int) : bool =
+    let cx = float32 (cell % 100) * 10.0f + 5.0f
+    let cy = float32 (cell / 100) * 10.0f + 5.0f
+    rs |> Array.exists (fun r -> cx >= r.X && cx < r.X + r.W && cy >= r.Y && cy < r.Y + r.H)
+
+let private damageTests () =
+    // a grid of 280 cells fills the canvas: what is between two changes is most of it
+    let grid = [ for gy in 0 .. 13 do for gx in 0 .. 19 -> Box(gx * 5, gy * 5, 5, 5, (gx + gy) % 4) ]
+    let corner (c: int) = Box(1, 1, 3, 3, c)
+    let footer (n: int) = [ for i in 0 .. n - 1 -> Box(2 + i * 3, 66, 2, 2, 5) ]
+
+    // a hover at the top and a text that grows at the bottom: as many commands in the middle as in the grid, and not one more or less on the way
+    let before = list (commandsOf (corner 1 :: grid @ footer 2))
+    let after = list (commandsOf (corner 2 :: grid @ footer 3))
+    (match Damage.between before after canvas with
+     | Damage.Regions rs ->
+        check "a change at the top and one at the bottom are two regions, and the grid between is not drawn again" (rs.Length = 2 && rs |> Array.forall (fun r -> area r < 20000.0f))
+        check "both are where the changes are" (inside rs (1 * 100 + 1) && inside rs (66 * 100 + 8))
+        check "and the cells between are outside them" (not (inside rs (35 * 100 + 50)))
+     | other -> check (sprintf "a change at the top and one at the bottom are regions (was %A)" other) false)
+
+    // a transform that changes, and under it a second change a long way into what it holds, and a third far away
+    let tooltip (dx: int) (c: int) = Group(dx, 2, [ Box(0, 0, 6, 2, 1) ] @ [ for i in 0 .. 11 -> Box(0, 3 + i, 1, 1, 2) ] @ [ Box(2, 20, 2, 2, c) ])
+    let withTip dx c n = list (commandsOf (grid @ [ tooltip dx c ] @ footer n))
+    (match Damage.between (withTip 10 1 2) (withTip 12 3 3) canvas with
+     | Damage.Regions rs ->
+        check "a transform that changes with a change inside it and one far away are a few small regions" (rs.Length <= 6 && rs |> Array.forall (fun r -> area r < 20000.0f))
+        check "they hold all that the transform draws, before and now" (inside rs (2 * 100 + 10) && inside rs (22 * 100 + 14) && inside rs (22 * 100 + 12))
+        check "and the footer, and not the grid between" (inside rs (66 * 100 + 8) && not (inside rs (40 * 100 + 40)))
+     | other -> check (sprintf "a transform that changes, and a change far away, are regions (was %A)" other) false)
+
+    // an icon of fifty-five paths, all of them in another colour: the box of the icon, and not the union of what changed with it on the canvas
+    let icon (c: int) = [ for i in 0 .. 54 -> Box(70 + i % 11 * 5 / 2, 30 + i / 11, 2, 1, c) ]
+    let withIcon c n = list (commandsOf (grid @ icon c @ footer n))
+    (match Damage.between (withIcon 1 2) (withIcon 2 3) canvas with
+     | Damage.Regions rs ->
+        check "an icon of fifty paths that change is one region of its own, and the footer another" (rs.Length = 2 && rs |> Array.forall (fun r -> area r < 20000.0f))
+        check "the icon is in it" (inside rs (32 * 100 + 75))
+     | other -> check (sprintf "an icon whose paths all change is a region (was %A)" other) false)
+
+    // the same two frames drawn whole and the regions of their difference come out as the same picture: for many frames and many changes
+    let rng = System.Random 20261217
+    let pick (n: int) = rng.Next n
+    let rec mutate (depth: int) (items: Item list) : Item list =
+        [ for it in items do
+            match pick 60 with
+            | 0 -> () // taken out
+            | 1 -> yield it; yield Box(pick 84, pick 54, 1 + pick 5, 1 + pick 5, pick 5) // one put after it
+            | 2 -> yield (match it with Box(x, y, w, h, _) -> Box(x, y, w, h, pick 5) | g -> g)
+            | 3 -> yield (match it with Box(x, y, w, h, c) -> Box(max 0 (x + pick 5 - 2), y, w, h, c) | g -> g)
+            | 4 -> yield (match it with Group(dx, dy, inner) -> Group(dx + pick 5 - 2, dy, inner) | b -> b)
+            | _ -> yield (match it with Group(dx, dy, inner) when depth < 3 -> Group(dx, dy, mutate (depth + 1) inner) | other -> other) ]
+    // boxes inside a window of the canvas; a group is a small window of its own (a card, a tooltip) put somewhere by its transform
+    let rec scene (depth: int) (w: int) (h: int) (n: int) : Item list =
+        [ for _ in 1 .. n ->
+            if depth < 2 && pick 25 = 0 then Group(pick 60, pick 40, scene (depth + 1) 20 14 (2 + pick 8))
+            else Box(pick (w - 6), pick (h - 6), 1 + pick 5, 1 + pick 5, pick 5) ]
+    let mutable wrong = 0
+    let mutable regions = 0
+    let mutable nothing = 0
+    for _ in 1 .. 400 do
+        let a = scene 0 90 60 (30 + pick 150)
+        let b = mutate 0 a
+        let differ = Array.zip (rasterise a) (rasterise b) |> Array.mapi (fun i (x, y) -> if x <> y then Some i else None) |> Array.choose id
+        let ch = Damage.between (list (commandsOf a)) (list (commandsOf b)) canvas
+        match ch with
+        | Damage.Nothing -> nothing <- nothing + 1; if differ.Length > 0 then wrong <- wrong + 1
+        | Damage.Regions rs -> regions <- regions + 1; if differ |> Array.exists (fun cell -> not (inside rs cell)) then wrong <- wrong + 1
+        | Damage.Everything -> ()
+    check (sprintf "in 400 random pairs of frames, no cell that differs is outside the regions (%d wrong)" wrong) (wrong = 0)
+    check (sprintf "and the regions are what most of them come to (%d regions, %d nothing of 400)" regions nothing) (regions + nothing > 200)
+
 [<EntryPoint>]
 let main _ =
     tests ()
+    damageTests ()
     printfn "%d checks passed, %d failed" passed failures.Count
     failures.Count

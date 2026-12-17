@@ -91,7 +91,30 @@ The same eight hovers and the same loop as in section 3 (the editor, the two hea
 
 `tests/e2e/redraw.mjs` of fsharp-wasm-ide runs the editor twice side by side (the second with `?fullframes`, every frame whole), sends the same events to both (hovers, clicks, Undo, drags from the
 palette, a drag cancelled, text in the inspector, preview, the code panel, a seeded walk of 60 moves, a resize) and compares the two canvases pixel by pixel after each step (the tolerance is the 2 of 255
-that soft shadows differ by anyway): no pixel beyond it.
+that soft shadows differ by anyway): no pixel beyond it in the first version of the editor; for what a clip does to a curve at its edge see the next section.
+
+### Several changes in one frame (measured 2026-12-17)
+
+The editor after its overhaul draws about 4 100 commands per frame, and a hover there changed things in several places at once: the button under the pointer near the top of the list, the
+rulers' marker in the middle, the status bar's text at the end (its length changes, and with it the transforms of what follows). `Damage.between` took what lies between the first difference and
+the last one as the change, which is nearly all of the list, and drew the whole canvas: 20 350 Canvas 2D calls per hover, the same as `?fullframes`.
+
+It now cuts what lies between into the stretches where the two lists differ (after a difference, the next place where they agree again for eight commands in a row), and each stretch is a
+region of its own. A stretch that changed a push is replayed on both sides until the same pushes are open again (a changed transform, clip or layer, or a pop that closes what the stretch did not
+open), and the stretches on the way are one with it. Boxes in the dozens (an icon of fifty paths, all of them changed) are first put together by the grid cell of their centre, where they used to
+become the union of everything that changed.
+
+| Canvas 2D calls for one hover (the editor at 1200 x 760, the spots of `tests/e2e/redraw.mjs`) | before | after |
+|---|---:|---:|
+| the preview button, the code button (title bar) | 20 350 | 2 361, 2 329 |
+| the Button tile of the palette, the cut button (toolbar) | 20 350 | 2 493, 1 639 |
+| the surface (500, 400), the pointer parked on the empty surface | 20 350 | 721, 1 912 |
+| the Toggle tile of the palette, the status bar alone, a layer row | 658, 54, 316 | 658, 54, 316 |
+| a frame drawn whole (`?fullframes`), for comparison | 20 350 | 20 350 |
+
+The pictures still agree with the whole frames to within the clip: a region is drawn under a clip, and Chromium rasterises a curve that crosses a clip's edge slightly differently from one that does not
+(a few dozen antialiased pixels along the edge, up to about 40 of 255; on a blank canvas with a rounded rectangle and a Bezier curve 23 to 74 pixels beyond 3, the largest 38, the same with every
+command replayed in the region). `redraw.mjs` allows that and nothing more: at most 100 pixels beyond 3 and none beyond 64, and exact agreement where both are drawn whole.
 
 ## 5. What is next (not measured yet; each needs its own measurement before and after)
 
