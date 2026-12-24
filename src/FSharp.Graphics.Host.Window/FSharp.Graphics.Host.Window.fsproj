@@ -21,5 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Host/FSharp.Graphics.Host.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Host.Skia/FSharp.Graphics.Host.Skia.fsproj" />
   </ItemGroup>
 </Project>

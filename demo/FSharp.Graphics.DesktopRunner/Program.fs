@@ -27,22 +27,12 @@ type Runner(defs: SceneDef[], fonts: FontStore, startIndex: int, startSoftware: 
     let text   = GlyphAuraTextEngine fonts :> ITextEngine
     let stage  = Stage(text, 1024.0f, 768.0f)
     let clock  = Stopwatch.StartNew()
-    let white  = Color.rgba 255uy 255uy 255uy 255uy
+    let painter = Painter fonts
     let mutable index    = ((startIndex % defs.Length) + defs.Length) % defs.Length
     let mutable started  = 0.0
     let mutable software = startSoftware
-    let mutable sink     : (SKCanvas * SkiaSink) option = None
     let mutable shots    = 0
-    let mutable lastErr  = ""
     let mutable bytes    = 0
-
-    let report (r: DecodeResult) =
-        match r with
-        | Malformed(off, msg) ->
-            let m = sprintf "malformed command stream at byte %d: %s" off msg
-            if m <> lastErr then eprintfn "%s" m
-            lastErr <- m
-        | Decoded _ -> ()
 
     let frame (w: int) (h: int) =
         let ctx = { Time = float32 (clock.Elapsed.TotalMilliseconds - started)
@@ -70,32 +60,14 @@ type Runner(defs: SceneDef[], fonts: FontStore, startIndex: int, startSoftware: 
     /// Draw one frame on `canvas` (device pixels); scene space is (w, h) logical units.
     member _.Render(canvas: SKCanvas, w: int, h: int, sx: float32, sy: float32) =
         let struct (buf, len) = frame w h
-        canvas.Save() |> ignore
-        canvas.Scale(sx, sy)
-        if software then
-            let sw = SoftwareRenderer(w, h, fonts)
-            report (CommandReader.run sw buf len)
-            use img = SKImage.FromPixelCopy(SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul), sw.ToRgba8 white)
-            canvas.DrawImage(img, 0.0f, 0.0f)
-        else
-            // the sink is bound to one canvas; rebuild it if the surface was recreated (resize)
-            match sink with
-            | Some (c, _) when obj.ReferenceEquals(c, canvas) -> ()
-            | other ->
-                other |> Option.iter (fun (_, s) -> (s :> IDisposable).Dispose())
-                sink <- Some (canvas, new SkiaSink(canvas, fonts, SKColors.White))
-            let (_, s) = sink.Value
-            report (CommandReader.run s buf len)
-        canvas.Restore()
+        painter.Draw(canvas, w, h, sx, sy, buf, len, software)
 
     /// Software-render the current scene to a PNG next to the executable's working dir.
     member _.Screenshot(w: int, h: int) =
         let struct (buf, len) = frame w h
-        let sw = SoftwareRenderer(w, h, fonts)
-        report (CommandReader.run sw buf len)
         shots <- shots + 1
         let path = sprintf "screenshot-%s-%d.png" defs.[index].Id shots
-        File.WriteAllBytes(path, Png.encode w h (sw.ToRgba8 white))
+        File.WriteAllBytes(path, painter.Png(w, h, buf, len))
         printfn "saved %s" (Path.GetFullPath path)
 
 let rec parse (o: string option * bool * string option) (args: string list) =

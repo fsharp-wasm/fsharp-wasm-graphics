@@ -7,7 +7,9 @@ open Silk.NET.Maths
 open Silk.NET.Input
 open SkiaSharp
 open FSharp.Math
+open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
+open FSharp.Graphics.Host.Skia
 
 /// What the window tells an application besides the events of the scene graph.
 [<RequireQualifiedAccess>]
@@ -36,6 +38,47 @@ type IDesktopApp =
     abstract Title: fps: float -> string
     /// The window is closing.
     abstract Closing: unit -> unit
+
+/// Draws the command stream of a frame (what `Stage.Frame` encodes) on a canvas, by the GPU (Skia) or by the software rasteriser (the same stream, so a difference between the two is a bug), and
+/// to a PNG (always by software).  A stream that cannot be decoded is said once on stderr.
+type Painter(fonts: FontStore) =
+    let white = Color.rgba 255uy 255uy 255uy 255uy
+    let mutable sink : (SKCanvas * SkiaSink) option = None
+    let mutable lastErr = ""
+
+    let report (r: DecodeResult) =
+        match r with
+        | Malformed(off, msg) ->
+            let m = sprintf "malformed command stream at byte %d: %s" off msg
+            if m <> lastErr then eprintfn "%s" m
+            lastErr <- m
+        | Decoded _ -> ()
+
+    /// Draw a frame on `canvas` (device pixels); the scene's space is `w` by `h` logical units, `sx` and `sy` scale it to the device.
+    member _.Draw(canvas: SKCanvas, w: int, h: int, sx: float32, sy: float32, buf: byte[], len: int, software: bool) =
+        canvas.Save() |> ignore
+        canvas.Scale(sx, sy)
+        if software then
+            let sw = SoftwareRenderer(w, h, fonts)
+            report (CommandReader.run sw buf len)
+            use img = SKImage.FromPixelCopy(SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul), sw.ToRgba8 white)
+            canvas.DrawImage(img, 0.0f, 0.0f)
+        else
+            // the sink is bound to one canvas; rebuild it if the surface was recreated (resize)
+            match sink with
+            | Some(c, _) when obj.ReferenceEquals(c, canvas) -> ()
+            | other ->
+                other |> Option.iter (fun (_, s) -> (s :> IDisposable).Dispose())
+                sink <- Some(canvas, new SkiaSink(canvas, fonts, SKColors.White))
+            let _, s = sink.Value
+            report (CommandReader.run s buf len)
+        canvas.Restore()
+
+    /// A frame as a PNG of `w` by `h` pixels, by the software rasteriser: no window and no GPU needed.
+    member _.Png(w: int, h: int, buf: byte[], len: int) : byte[] =
+        let sw = SoftwareRenderer(w, h, fonts)
+        report (CommandReader.run sw buf len)
+        Png.encode w h (sw.ToRgba8 white)
 
 /// GPU objects that must be recreated when the framebuffer changes.
 type private Gpu() =
