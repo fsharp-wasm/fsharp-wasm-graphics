@@ -96,6 +96,10 @@ module Axes =
 
     let private hairline (x: float32) (y: float32) (w: float32) (h: float32) (c: Color) : Scene = Parts.box x y w h c
 
+    /// The width the names of horizontal bars get beside them: what the longest needs, within reason.  The margin and the labels both ask here.
+    let private categoryRoom (th: Theme) (cats: string[]) : float32 =
+        cats |> Array.fold (fun m c -> max m (min 160.0f (textWidth th c + 1.0f))) 0.0f
+
     /// The tick labels and grid lines of axis `a`: its place is `side`: 0 left, 1 right, 2 bottom, 3 top.
     let private tickAxis (th: Theme) (s: Space) (a: int) (side: int) (grid: bool) (format: (float -> float -> string) option) : Scene =
         let p = s.Plot
@@ -124,9 +128,10 @@ module Axes =
         else
             let band = Space.band s
             if s.Horizontal then
+                let room = categoryRoom th cats
                 Group [ for i in 0 .. n - 1 ->
                             let y = Space.along s 0 (float i + 0.5)
-                            Parts.text th th.TextPx th.Muted TextAlign.Right (p.X - 84.0f) (y - th.TextPx * 0.8f) 76.0f (fit th 76.0f cats.[i]) ]
+                            Parts.text th th.TextPx th.Muted TextAlign.Right (p.X - room - 8.0f) (y - th.TextPx * 0.8f) room (fit th room cats.[i]) ]
             else
                 let widest = cats |> Array.fold (fun m c -> max m (textWidth th c)) 0.0f
                 let skip = max 1 (int (MathF.Ceiling((widest + 8.0f) / max 1.0f band)))
@@ -146,7 +151,7 @@ module Axes =
         let valueWidth (a: int) (fmt: (float -> float -> string) option) : float32 =
             let ts = ticks scales.[a] domains.[2 * a] domains.[2 * a + 1] 6 fmt
             (ts |> Array.fold (fun m t -> max m (textWidth th t.Text)) 0.0f) + 16.0f
-        let catWidth = (cats |> Array.fold (fun m c -> max m (min 76.0f (textWidth th c))) 0.0f) + 16.0f
+        let catWidth = categoryRoom th cats + 16.0f
         let left =
             (if spec.Horizontal then catWidth else valueWidth 1 spec.Y.Format)
             + (if (if spec.Horizontal then spec.X.Title else spec.Y.Title) <> "" then th.TextPx * 1.8f else 0.0f)
