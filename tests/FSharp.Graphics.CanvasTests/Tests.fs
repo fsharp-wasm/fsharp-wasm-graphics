@@ -250,9 +250,16 @@ let private damageTests () =
     check (sprintf "in 400 random pairs of frames, no cell that differs is outside the regions (%d wrong)" wrong) (wrong = 0)
     check (sprintf "and the regions are what most of them come to (%d regions, %d nothing of 400)" regions nothing) (regions + nothing > 200)
 
+let private faces () =
+    check "a face travels in the font id and comes out of it" (Face.parts (Face.make true false true) = (true, false, true))
+    check "no face is the default font" (Face.make false false false = FontId 0UL)
+    check "a registered font is no face" (Face.parts (FontId 7UL) = (false, false, false))
+    check "the weight argument of the canvas carries it" ([ for f in [ FontId 0UL; Face.make true false false; Face.make true true true ] -> CanvasFace.code f ] = [ 400; 700; 3700 ])
+
 [<EntryPoint>]
 let main _ =
     tests ()
     damageTests ()
+    faces ()
     printfn "%d checks passed, %d failed" passed failures.Count
     failures.Count

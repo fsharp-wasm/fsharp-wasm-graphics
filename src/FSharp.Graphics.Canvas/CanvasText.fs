@@ -4,19 +4,23 @@ open System
 open System.Collections.Generic
 open FSharp.Graphics.Core
 
+/// The weight argument of `runtime/gfx.js` for a font: the CSS weight, +1000 italic, +2000 monospace.
+module CanvasFace =
+    let code (font: FontId) : int =
+        let bold, italic, mono = Face.parts font
+        (if bold then 700 else 400) + (if italic then 1000 else 0) + (if mono then 2000 else 0)
+
 /// ITextEngine for the browser: the advance of each character comes from `measureText`, lines are broken greedily at
 /// spaces, vertical metrics follow the desktop engine's convention (line height = size * LineHeight, the first baseline
 /// centres the font's natural height in the line).  A glyph id is the UTF-16 code unit; the canvas host turns the
 /// glyphs of a line back into a string and draws it with `fillText`.
 type CanvasTextEngine() =
-    // advance widths per size: ASCII + Latin-1 is cached, everything else is measured on demand
+    // advance widths per size and face: ASCII + Latin-1 is cached, everything else is measured on demand
     let cache = Dictionary<int, float32[]>()
 
-    // one font and one weight, like the desktop host (TextStyle.Weight is not rendered there either)
-    let weight = 400
-
-    let advance (size: float32) (c: char) : float32 =
-        let key = int (size * 8.0f)
+    // one font like the desktop host; its faces come with the FontId (TextStyle.Weight is not rendered, there neither)
+    let advance (size: float32) (weight: int) (c: char) : float32 =
+        let key = int (size * 8.0f) * 4096 + weight
         let table =
             match cache.TryGetValue key with
             | true, t -> t
@@ -44,7 +48,8 @@ type CanvasTextEngine() =
         let wrap = style.Wrap && maxWidth > 0.0f && maxWidth < 1.0e7f
         let n = text.Length
         let adv = Array.zeroCreate<float32> n
-        for i in 0 .. n - 1 do adv.[i] <- advance size text.[i] + ls
+        let weight = CanvasFace.code style.FontId
+        for i in 0 .. n - 1 do adv.[i] <- advance size weight text.[i] + ls
         // greedy line breaking: start index of every line
         let starts = ResizeArray<int>()
         starts.Add 0

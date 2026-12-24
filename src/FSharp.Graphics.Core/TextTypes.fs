@@ -28,6 +28,23 @@ type TextStyle = {
     LineHeight   : float32
 }
 
+/// A face of the default font beside the regular one.  It travels as a `FontId` of a range of its own, so a host with one font draws the regular face, and no font that a program registers is
+/// taken for a face.
+module Face =
+    [<Literal>]
+    let private Range = 0xFACE00000000UL
+    [<Literal>]
+    let private Mask = 0xFFFFFFFF0000UL
+
+    let make (bold: bool) (italic: bool) (mono: bool) : FontId =
+        let flags = (if bold then 1UL else 0UL) + (if italic then 2UL else 0UL) + (if mono then 4UL else 0UL)
+        FontId(if flags = 0UL then 0UL else Range + flags)
+
+    /// (bold, italic, monospace); none of them for a font that is no face.
+    let parts (FontId id) : bool * bool * bool =
+        if id &&& Mask = Range then id &&& 1UL <> 0UL, id &&& 2UL <> 0UL, id &&& 4UL <> 0UL
+        else false, false, false
+
 module TextStyle =
     let defaultStyle fontId =
         { FontId = fontId; SizePx = 16.0f; Color = Color.Black; Weight = Regular
