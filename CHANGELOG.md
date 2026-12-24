@@ -4,6 +4,9 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-24: **`FSharp.Graphics.Host.Window`**: the native window of a desktop application (Silk.NET, GLFW, the Skia canvas in it) with the keyboard and the mouse made into the events of the scene graph and the toolkit under the names that `runtime/gfx.js` gives them in a browser (`KeyNames`: `ArrowDown`, ` `, `Ctrl+C`, `Undo`; text from the character callback of the platform). `Window.run title width height make` runs an `IDesktopApp`; the DesktopRunner is one now (43 checks of the names; the window itself is not tested: Skia's GL initialisation crashes under Xvfb with Mesa 25 in a container, the DesktopRunner included).
+
+
 ### Removed
 - **The old monolith `src/FSharp.Graphics/`** (16 files, 2 465 lines) and its test project `tests/FSharp.Graphics.Tests` (1 417 lines): the first, single-assembly version, which nothing shipped used. With it the bundle `src/FSharp.Graphics.Wasm/` (it linked the sources of the split projects) and `build/build-wasm.sh`. What only the monolith had (rich text with caret and selection, the layout result type, the decoder of the old `fsg_*` opcodes, `Tea.Model`) was not ported; [docs/consolidation.md](docs/consolidation.md) says what it was and where the successors are. `FSharp.Graphics.WasmTests` references the split projects and keeps its tests of math, scene, diff, encode and TEA.
 
