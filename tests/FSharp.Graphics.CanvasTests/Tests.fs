@@ -256,10 +256,20 @@ let private faces () =
     check "a registered font is no face" (Face.parts (FontId 7UL) = (false, false, false))
     check "the weight argument of the canvas carries it" ([ for f in [ FontId 0UL; Face.make true false false; Face.make true true true ] -> CanvasFace.code f ] = [ 400; 700; 3700 ])
 
+/// every character 10 wide, a surrogate pair 20
+let private surrogates () =
+    let engine = CanvasTextEngine(fun s _ _ -> if s.Length = 2 then 20.0 else 10.0) :> ITextEngine
+    let style = TextStyle.defaultStyle (FontId 0UL)
+    let l = engine.Layout("a\uD83D\uDE00b", style, 0.0f)
+    check "a surrogate pair is measured as one character" (l.Width = 40.0f && [ for g in l.Glyphs -> g.AdvanceX ] = [ 10.0f; 20.0f; 0.0f; 10.0f ])
+    let wrapped = engine.Layout("\uD83D\uDE00\uD83D\uDE00", style, 15.0f)
+    check "and no line is broken inside it" (wrapped.Glyphs.[0].Y = wrapped.Glyphs.[1].Y && wrapped.Glyphs.[2].Y = wrapped.Glyphs.[3].Y && wrapped.Glyphs.[2].Y > wrapped.Glyphs.[0].Y)
+
 [<EntryPoint>]
 let main _ =
     tests ()
     damageTests ()
     faces ()
+    surrogates ()
     printfn "%d checks passed, %d failed" passed failures.Count
     failures.Count
