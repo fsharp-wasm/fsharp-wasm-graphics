@@ -22,6 +22,7 @@
     <Project Path="src/FSharp.Graphics.Tea/FSharp.Graphics.Tea.fsproj" />
     <Project Path="src/FSharp.Graphics.Host/FSharp.Graphics.Host.fsproj" />
     <Project Path="src/FSharp.Graphics.Host.Skia/FSharp.Graphics.Host.Skia.fsproj" />
+    <Project Path="src/FSharp.Graphics.Host.Window/FSharp.Graphics.Host.Window.fsproj" />
     <Project Path="src/FSharp.Graphics.Interact/FSharp.Graphics.Interact.fsproj" />
     <Project Path="src/FSharp.Graphics.Icons/FSharp.Graphics.Icons.fsproj" />
     <Project Path="src/FSharp.Graphics.Charts/FSharp.Graphics.Charts.fsproj" />
@@ -33,6 +34,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FSharp.Graphics.HostTests/FSharp.Graphics.HostTests.fsproj" />
+    <Project Path="tests/FSharp.Graphics.WindowTests/FSharp.Graphics.WindowTests.fsproj" />
     <Project Path="tests/FSharp.Graphics.WidgetTests/FSharp.Graphics.WidgetTests.fsproj" />
     <Project Path="tests/FSharp.Math.Tests/FSharp.Math.Tests.fsproj" />
     <Project Path="tests/FSharp.Graphics.InteractTests/FSharp.Graphics.InteractTests.fsproj" />

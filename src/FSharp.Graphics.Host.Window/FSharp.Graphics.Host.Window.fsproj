@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The native window of a desktop application: a window (Silk.NET, GLFW), the GPU canvas of Skia in it, and the keyboard and the mouse made into the events that the scene graph and the
+       toolkit know, under the same names that runtime/gfx.js gives them in a browser.  .NET only, never referenced by the WebAssembly build.  The native Skia binaries are referenced by
+       the application that hosts it, as for Host.Skia. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FSharp.Graphics.Host</RootNamespace>
+    <AssemblyName>FSharp.Graphics.Host.Window</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);FS3370;FS3391</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="KeyNames.fs" />
+    <Compile Include="Window.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="Silk.NET.Windowing" Version="2.22.0" />
+    <PackageReference Include="Silk.NET.Input" Version="2.22.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Host/FSharp.Graphics.Host.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Host.Skia/FSharp.Graphics.Host.Skia.fsproj" />
+  </ItemGroup>
+</Project>

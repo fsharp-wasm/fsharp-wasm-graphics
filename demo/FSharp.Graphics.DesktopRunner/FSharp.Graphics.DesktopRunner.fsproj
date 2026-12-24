@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Native window (Silk.NET) + GPU canvas (Skia, optional backend).
+  <!-- Native window (FSharp.Graphics.Host.Window: Silk.NET) + GPU canvas (Skia, optional backend).
        The window layer is deliberately thin: scenes, layout, diff, protocol and the software
        backend all live in the libraries, so this host can be replaced without touching them. -->
   <PropertyGroup>
@@ -14,12 +14,11 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
     <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="2.88.8" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="2.88.8" />
-    <PackageReference Include="Silk.NET.Windowing" Version="2.22.0" />
-    <PackageReference Include="Silk.NET.Input" Version="2.22.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Graphics.Scenes/FSharp.Graphics.Scenes.fsproj" />
     <ProjectReference Include="../../src/FSharp.Graphics.Host/FSharp.Graphics.Host.fsproj" />
     <ProjectReference Include="../../src/FSharp.Graphics.Host.Skia/FSharp.Graphics.Host.Skia.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.Host.Window/FSharp.Graphics.Host.Window.fsproj" />
   </ItemGroup>
 </Project>
