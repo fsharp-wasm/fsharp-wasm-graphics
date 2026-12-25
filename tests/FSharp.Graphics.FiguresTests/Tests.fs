@@ -187,6 +187,9 @@ let treeTests () =
         let b = (mark outer map).Geo
         a.[0] >= b.[0] && a.[1] >= b.[1] && a.[0] + a.[2] <= b.[0] + b.[2] + 0.5f && a.[1] + a.[3] <= b.[1] + b.[3] + 0.5f
     check "treemap: a part lies in its whole" (inside "h/eu / de" "h/eu" && inside "h/us / ny" "h/us")
+    // the theme of the tests is dark: the darker colour is the one with the less light
+    let light key = let c = (mark key map).Fill in int c.R + int c.G + int c.B
+    check "treemap: a block is darker than the parts in it" (light "h/eu" < light "h/eu / de" && light "h/us" < light "h/us / ny")
     let packed = Tree.circles "c" tree leafValues |> layout
     check "circles: sound" (sound packed)
     let circle key = let g = (mark key packed).Geo in Vec2.create g.[0] g.[1], g.[2]
@@ -374,6 +377,7 @@ let private atlasTests () =
     let b = mark "place/Beta" p
     check "a place is as large as its value" (abs (b.Geo.[2] / a.Geo.[2] - 2.0f) < 0.05f)
     check "places are named" (has "place/Beta/label" p)
+    check "a place says its value beside its name" ((mark "place/Beta/label" p).Text.StartsWith "Beta  16")
     check "the legend has the kinds" ((p.Legend |> Array.map (fun i -> i.Name)) = [| "areas"; "places"; "flows" |])
     let without (kind: string) = (Atlas.figure atlas).Layout { view with Hidden = [| kind |] }
     check "a kind can be switched off" (not (has "flow/Alpha/Beta" (without "flows")) && not (has "place/Alpha" (without "places")) && not (has "key/0" (without "areas")))

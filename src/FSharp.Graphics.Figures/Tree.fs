@@ -56,11 +56,11 @@ module Tree =
 
     let private shape (p: Parts) (k: int) (m: Mark) : Mark = { m with Ties = p.Ties.[k]; Tip = about p k; Order = p.Tree.Nodes.[k].Level * 4 }
 
-    let private caption (th: Theme) (p: Parts) (k: int) (at: Vec2) (room: float32) : Mark[] =
+    let private caption (th: Theme) (p: Parts) (k: int) (on: Color) (at: Vec2) (room: float32) : Mark[] =
         let text = Kit.fit th room p.Tree.Nodes.[k].Label
         // a stub of two or three letters says less than nothing
         if text = "" || (text.EndsWith "…" && text.Length < 5) then [||]
-        else [| { Kit.label ("h/" + p.Path.[k] + "/label") at th.TextPx (Kit.ink (fill th p k)) text with Ties = p.Ties.[k]; Order = p.Tree.Nodes.[k].Level * 4; Origin = [| at.X; at.Y |] } |]
+        else [| { Kit.label ("h/" + p.Path.[k] + "/label") at th.TextPx (Kit.ink on) text with Ties = p.Ties.[k]; Order = p.Tree.Nodes.[k].Level * 4; Origin = [| at.X; at.Y |] } |]
 
     let private figureOf (kind: string) (title: string) (tree: Hierarchy) (values: float[]) (draw: View -> Rect -> Parts -> Mark[]) : Figure =
         let parts = read tree values
@@ -89,7 +89,7 @@ module Tree =
                      let mid = (rIn + rOut) * 0.5f
                      let across = (a1 - a0) * mid
                      if across > th.TextPx * 2.5f && ring > th.TextPx * 1.3f then
-                         yield! caption th p k (Kit.polar cx cy mid ((a0 + a1) * 0.5f)) (min across (ring * 1.6f))
+                         yield! caption th p k (fill th p k) (Kit.polar cx cy mid ((a0 + a1) * 0.5f)) (min across (ring * 1.6f))
                  yield Kit.label "h/total" (Vec2.create cx cy) (th.TextPx * 1.4f) th.Text (Fmt.value total) |])
 
     /// The same as columns from left to right: the root at the left, every node as high as its share.
@@ -105,7 +105,7 @@ module Tree =
                      let y1 = room.Y + room.H * float32 (p.Before.[node.Hi] / total)
                      let r = Rect.create (room.X + wide * float32 node.Level) y0 (max 1.0f (wide - 1.0f)) (max 0.5f (y1 - y0 - 1.0f))
                      yield shape p k { Kit.rect ("h/" + p.Path.[k]) r (fill th p k) with Origin = [| r.X; r.Y; 0.0f; r.H |] }
-                     if r.H > th.TextPx * 1.4f then yield! caption th p k (Vec2.create (r.X + r.W * 0.5f) (r.Y + r.H * 0.5f)) (r.W - 8.0f) |])
+                     if r.H > th.TextPx * 1.4f then yield! caption th p k (fill th p k) (Vec2.create (r.X + r.W * 0.5f) (r.Y + r.H * 0.5f)) (r.W - 8.0f) |])
 
     /// Rectangles inside rectangles (squarified), a branch with its name above its parts.
     let treemap (title: string) (tree: Hierarchy) (values: float[]) : Figure =
@@ -121,13 +121,17 @@ module Tree =
                     let b = boxes.[i]
                     if b.W > 2.0f && b.H > 2.0f then
                         let r = Rect.create (b.X + 1.0f) (b.Y + 1.0f) (b.W - 2.0f) (b.H - 2.0f)
-                        out.Add(shape p c { Kit.rect ("h/" + p.Path.[c]) r (fill th p c) with Origin = [| r.X + r.W * 0.5f; r.Y + r.H * 0.5f; 0.0f; 0.0f |] })
                         let branch = p.Tree.Nodes.[c].Children.Length > 0
+                        // a block is darker than the parts in it: a part that is faded shows the block behind it, and must not look brighter than the one that is lit
+                        let colour =
+                            if branch then Color.lerp (Kit.colour th p.Branch.[c]) th.Background (0.7f - 0.08f * float32 p.Tree.Nodes.[c].Level)
+                            else fill th p c
+                        out.Add(shape p c { Kit.rect ("h/" + p.Path.[c]) r colour with Origin = [| r.X + r.W * 0.5f; r.Y + r.H * 0.5f; 0.0f; 0.0f |] })
                         if branch && r.H > head * 2.0f && r.W > 24.0f then
-                            out.AddRange(caption th p c (Vec2.create (r.X + r.W * 0.5f) (r.Y + head * 0.5f + 1.0f)) (r.W - 8.0f))
+                            out.AddRange(caption th p c colour (Vec2.create (r.X + r.W * 0.5f) (r.Y + head * 0.5f + 1.0f)) (r.W - 8.0f))
                             divide c (Rect.create (r.X + 2.0f) (r.Y + head) (r.W - 4.0f) (r.H - head - 2.0f))
                         elif branch then divide c r
-                        elif r.H > th.TextPx * 1.5f then out.AddRange(caption th p c (Vec2.create (r.X + r.W * 0.5f) (r.Y + r.H * 0.5f)) (r.W - 6.0f))
+                        elif r.H > th.TextPx * 1.5f then out.AddRange(caption th p c colour (Vec2.create (r.X + r.W * 0.5f) (r.Y + r.H * 0.5f)) (r.W - 6.0f))
             divide 0 room
             out.ToArray())
 
@@ -209,7 +213,7 @@ module Tree =
                  let branch = p.Tree.Nodes.[k].Children.Length > 0
                  let colour = if branch then Color.withAlpha 0.22f (Kit.colour th p.Branch.[k]) else fill th p k
                  yield shape p k (Kit.dot ("h/" + p.Path.[k]) centre.[k] r colour)
-                 if not branch && r * 2.0f > th.TextPx * 2.4f then yield! caption th p k centre.[k] (r * 1.8f) |]
+                 if not branch && r * 2.0f > th.TextPx * 2.4f then yield! caption th p k colour centre.[k] (r * 1.8f) |]
             |> fun circles ->
                 // the branches are named at their top, over everything inside them
                 let names =
