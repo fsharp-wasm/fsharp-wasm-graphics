@@ -58,8 +58,8 @@ the name). Nodes of the force and radial layouts that would cover each other are
 
 - Geographic maps, 3D, and WebGL-scale rendering: there are none. For millions of points use [Charts](charts.md).
 - Flows of a sankey that close a cycle are left out (the description says how many).
-- The text widths are estimates (the scene has no font metrics), so a label is placed with some room to spare.
-- There is no demo page of these figures yet; the consumers so far are the tests and `FSharp.Graphics.Plot.Live`.
+- The text widths are estimates (the scene has no font metrics), so a label is placed with some room to spare. The placement does not look at the links of a graph: a name can stand on a line.
+- In the browser the figures are the last five tabs of the Plot demo ([plot.md](plot.md)); no application of the platform draws one yet.
 
 ## Tests
 

@@ -1,5 +1,5 @@
-/// The module that becomes PlotDemo.wasm: the charts of FSharp.Graphics.Plot on one canvas, every one of them a calc of the data graph.  The numbers of a chart are columns of one document; an edit
-/// of them (new data, an undo, a sample that arrives) runs the spec and the chart slides to the new data, a variant is a source that the spec reads.  The exports are what runtime/gfx.js (`mount`)
+/// The module that becomes PlotDemo.wasm: the charts of FSharp.Graphics.Plot and the figures of FSharp.Graphics.Figures on one canvas, every one of them a calc of the data graph.  The numbers of a
+/// chart are columns of one document; an edit of them (new data, an undo, a sample that arrives) runs the figure and the chart slides to the new data, a variant is a source that it reads.  The exports are what runtime/gfx.js (`mount`)
 /// calls, plus the controls of the page:
 ///   start()                         bind the canvas, announce the tabs ("tab:<id>", title, what it shows)
 ///   onResize(w, h, ratio)           CSS size of the canvas and the device pixel ratio
@@ -13,14 +13,19 @@ module FSharp.Graphics.Browser.PlotDemo
 open System
 open FSharp.Math
 open FSharp.Wasm.Graph
+open FSharp.Wasm.Frame
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.Canvas
 open FSharp.Graphics.Charts
+open FSharp.Graphics.Charts.Live
 open FSharp.Graphics.Plot
 open FSharp.Graphics.Plot.Live
+open FSharp.Graphics.Figures
 
 let private theme = Theme.dark (FontId 0UL)
+/// The palette of the figures passes the checks for colour-vision deficiency and contrast on the dark surface.
+let private vivid = Theme.vivid (FontId 0UL)
 
 // ---- the data -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -71,11 +76,16 @@ type Tab =
       Columns: Col[]
       /// A chart whose data arrives: the milliseconds between two samples, and the next numbers (one a column) from the step and the last numbers.
       Stream: (float * (int -> float[] -> float[])) option
+      Theme: Theme
       /// The chart of variant `v` over the columns.
-      Spec: int -> float[][] -> Spec }
+      Figure: int -> float[][] -> Figure }
 
+let private figureTab (id: string) (title: string) (covers: string) (variants: string list) (columns: Col list) (figure: int -> float[][] -> Figure) : Tab =
+    { Id = id; Title = title; Covers = covers; Variants = Array.ofList variants; Columns = Array.ofList columns; Stream = None; Theme = vivid; Figure = figure }
+
+/// A chart that a `Spec` says.
 let private tab (id: string) (title: string) (covers: string) (variants: string list) (columns: Col list) (spec: int -> float[][] -> Spec) : Tab =
-    { Id = id; Title = title; Covers = covers; Variants = Array.ofList variants; Columns = Array.ofList columns; Stream = None; Spec = spec }
+    { figureTab id title covers variants columns (fun v c -> Figure.ofSpec (spec v c)) with Theme = theme }
 
 let private streaming (every: float) (next: int -> float[] -> float[]) (t: Tab) : Tab = { t with Stream = Some(every, next) }
 
@@ -211,6 +221,103 @@ let private tabs : Tab[] =
                [| max 5.0 (min 95.0 (last.[0] + (float (r.Next()) - 0.5) * 18.0))
                   max 0.0 (min 60.0 (last.[1] + (float (r.Next()) - 0.5) * 14.0)) |]) |]
 
+// ---- the figures --------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// What a Spec cannot say: networks, flows, hierarchies and distributions, with the transitions, the card, the legend and the selection that the charts have.
+
+let private services = [| "gateway"; "auth"; "orders"; "billing"; "search"; "catalog"; "stock"; "mail"; "reports"; "users"; "cache"; "queue" |]
+
+/// The calls every data set has; the data number adds some of its own.
+let private spine = [| 0, 1; 0, 2; 0, 4; 0, 9; 2, 3; 2, 6; 4, 5; 3, 7; 3, 8; 9, 10; 6, 11; 11, 7 |]
+
+let private meshColumns = [ uniform "calls" 30 spine.Length 1.0 10.0; uniform "caller" 31 5 0.0 11.0; uniform "skip" 32 5 0.0 1.0 ]
+
+let private mesh (c: float[][]) : Network =
+    let extra =
+        Array.init c.[1].Length (fun i ->
+            let a = int c.[1].[i]
+            a, a + 1 + int (c.[2].[i] * float (services.Length - 1 - a)))
+    let edges = Array.append spine extra
+    { Names = services
+      From = Array.map fst edges
+      To = Array.map snd edges
+      Weights = Array.append c.[0] (Array.create extra.Length 3.0) }
+
+let private callGraph (layout: GraphLayout) (n: Network) : Figure =
+    Graph.create n
+    |> Graph.title "Services" |> Graph.layout layout |> Graph.groups Graph.communities |> Graph.sizes Graph.pageRank |> Graph.arrows |> Graph.labels true
+    |> Graph.figure
+
+let private sites = [| "Direct"; "Search"; "Social"; "Home"; "Product"; "Blog"; "Buy"; "Leave" |]
+let private paths = [| 0, 3; 0, 4; 1, 3; 1, 4; 1, 5; 2, 5; 2, 3; 3, 4; 3, 7; 4, 6; 4, 7; 5, 4; 5, 7 |]
+
+/// Every product in every region: the rows of a table, the sales of which are a column of the document.
+let private cells =
+    [| for region in [| "North"; "South"; "West" |] do
+           for product in [| "Licences"; "Support"; "Cloud"; "Training" |] -> region, product |]
+
+/// Numbers around `mean`: the sum of six uniform ones is near enough to a normal one.
+let private scattered (name: string) (salt: int) (n: int) (mean: float) (spread: float) : Col =
+    { Name = name
+      Make = fun seed ->
+        let r = rng seed salt
+        Array.init n (fun _ ->
+            let mutable sum = 0.0
+            for _ in 1 .. 6 do sum <- sum + float (r.Next())
+            mean + (sum - 3.0) * 1.41 * spread) }
+
+let private figures : Tab[] =
+    [| figureTab "network" "Network"
+           "The calls between services as a graph: forces, layers, rings, a circle or arcs. Another layout is the same nodes on the move; colour is the community, size the page rank."
+           [ "Force"; "Layered"; "Radial"; "Circular"; "Arcs" ]
+           meshColumns
+           (fun v c -> callGraph [| Layouts.force; Layouts.layered; Layouts.radial; Layouts.circular; Layouts.arc |].[v] (mesh c))
+
+       figureTab "linked" "Linked"
+           "The same calls as a graph and as a matrix in one grid: point at a service and its calls light up in both; a click keeps it lit."
+           []
+           meshColumns
+           (fun _ c ->
+               let n = mesh c
+               Figure.grid "Services, linked" 2 [ callGraph Layouts.force n; Flow.matrix "Calls" n ])
+
+       figureTab "flows" "Flows"
+           "Where visits come from and where they end: a Sankey diagram, a chord diagram or a matrix of the same network."
+           [ "Sankey"; "Chord"; "Matrix" ]
+           [ uniform "visits" 33 paths.Length 5.0 40.0 ]
+           (fun v c ->
+               let n = { Names = sites; From = Array.map fst paths; To = Array.map snd paths; Weights = c.[0] }
+               [| Flow.sankey; Flow.chord; Flow.matrix |].[v] "Visits" n)
+
+       figureTab "hierarchy" "Hierarchy"
+           "Sales by region and product, grouped by the data layer: as a sunburst, icicles, a treemap or packed circles."
+           [ "Sunburst"; "Icicle"; "Treemap"; "Circles" ]
+           [ uniform "sales" 34 cells.Length 2.0 30.0 ]
+           (fun v c ->
+               Table.make [ "region", Texts(Array.map fst cells); "product", Texts(Array.map snd cells); "sales", Floats c.[0] ]
+               |> Result.bind (Table.hierarchy [ "region"; "product" ] (Some "sales"))
+               |> function
+                  | Ok(tree, values) -> [| Tree.sunburst; Tree.icicle; Tree.treemap; Tree.circles |].[v] "Sales" tree values
+                  | Error e -> Figure.ofSpec (Plot.create |> Plot.title e))
+
+       figureTab "distribution" "Distribution"
+           "Three samples of a latency as layers of one frame: boxes, violins, every single value, or the values over the boxes."
+           [ "Boxes"; "Violins"; "Swarm"; "Both" ]
+           [ scattered "control" 35 60 50.0 12.0; scattered "A" 36 60 58.0 9.0; scattered "B" 37 60 44.0 15.0 ]
+           (fun v c ->
+               let layers =
+                   match v with
+                   | 1 -> [ Layer.violins "latency" c ]
+                   | 2 -> [ Layer.swarm "samples" c ]
+                   | 3 -> [ Layer.boxes "quartiles" c; Layer.swarm "samples" c ]
+                   | _ -> [ Layer.boxes "quartiles" c ]
+               Chart.create "Latency in ms"
+               |> Chart.categories [ "control"; "A"; "B" ]
+               |> Chart.addAll layers
+               |> Chart.figure) |]
+
+/// The charts, then the figures.
+let private all : Tab[] = Array.append tabs figures
+
 // ---- a tab that is shown -------------------------------------------------------------------------------------------------------------------------------------------------------
 
 /// A tab that has been shown: its node in the document, the source of its variant and the chart on them.
@@ -223,8 +330,8 @@ type Shown(doc: Doc, tab: Tab, seed: int, w: float32, h: float32, now: float32) 
         made.Value
     let variant = Source<int>(doc.Engine, 0, fun a b -> a = b)
     let columns = tab.Columns |> Array.map (fun c -> PlotLive.values doc node c.Name)
-    let spec = PlotLive.spec doc (fun () -> tab.Spec variant.Value (columns |> Array.map (fun c -> c.Value)))
-    let chart = PlotLive.chart doc spec theme w h now
+    let figure = Live.derived doc (Figure.ofSpec Spec.empty) (fun () -> tab.Figure variant.Value (columns |> Array.map (fun c -> c.Value)))
+    let chart = PlotLive.figure doc figure tab.Theme w h now
     /// What each edit of the user undoes: the inverses, latest last.  A sample that arrives ends it: the inverse of an edit that came before it would write over the new samples.
     let undo = ResizeArray<Patch>()
     let mutable steps = 0
@@ -281,8 +388,8 @@ let private flushText (f: Flushed) : string =
 type Demo() =
     let host = CanvasHost(CanvasTextEngine())
     let doc = Doc(1)
-    let shown : Shown option[] = Array.create tabs.Length None
-    let seeds = Array.create tabs.Length 1
+    let shown : Shown option[] = Array.create all.Length None
+    let seeds = Array.create all.Length 1
     let stats = FrameStats(120)
     let mutable index = 0
     /// The time of the first frame: the animations count from it, in a clock that a float32 holds to the millisecond for a long time.
@@ -294,11 +401,11 @@ type Demo() =
 
     let announceEdit (what: string) (f: Flushed) = Gfx.announce "edit" what (flushText f)
 
-    member _.Count = tabs.Length
+    member _.Count = all.Length
     member _.Index = index
 
     member _.Start() =
-        for t in tabs do Gfx.announce ("tab:" + t.Id) t.Title t.Covers
+        for t in all do Gfx.announce ("tab:" + t.Id) t.Title t.Covers
 
     /// The canvas has another size: the chart that is shown follows it at once (the others are fitted when they are shown).
     member _.Resize(w: float32, h: float32, r: float32) =
@@ -319,17 +426,17 @@ type Demo() =
         match shown.[i] with
         | Some s -> s
         | None ->
-            let s = Shown(doc, tabs.[i], seeds.[i], host.Width, host.Height, clock nowMs)
+            let s = Shown(doc, all.[i], seeds.[i], host.Width, host.Height, clock nowMs)
             shown.[i] <- Some s
             s
 
     member private this.Announce(s: Shown) =
-        Gfx.announce "selected" (string index) tabs.[index].Id
-        Gfx.announce "variants" (String.Join("|", tabs.[index].Variants)) (string s.Variant)
+        Gfx.announce "selected" (string index) all.[index].Id
+        Gfx.announce "variants" (String.Join("|", all.[index].Variants)) (string s.Variant)
         Gfx.announce "undo" (string s.Undoable) ""
 
     member this.Select(i: int, nowMs: float) =
-        index <- max 0 (min (tabs.Length - 1) i)
+        index <- max 0 (min (all.Length - 1) i)
         let s = this.Open(index, nowMs)
         s.Fit(host.Width, host.Height)
         host.Invalidate()

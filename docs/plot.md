@@ -114,9 +114,12 @@ host.Frame(nowMs, owed, 0.0f, fun _ _ -> chart.Scene.Peek)
 
 ## In the browser
 
-`demo/FSharp.Graphics.Browser.Plot` is the demo of fsharp-wasm-runtime (`demos/plot`): nine charts (revenue with a target line and an annotation, visitors as lines, areas and steps, two axes, bubbles,
+`demo/FSharp.Graphics.Browser.Plot` is the demo of fsharp-wasm-runtime (`demos/plot`): nine charts and five tabs of [figures](figures.md). The charts (revenue with a target line and an annotation, visitors as lines, areas and steps, two axes, bubbles,
 a donut with a legend, a radar, rings of utilisation, a cash flow as a waterfall, and a stream), a document with the data of each, a button that writes new data (and one that undoes it, with the
 inverse patch of the data graph), and a stream that appends a sample every 0.8 seconds. Every one of them is a `LivePlot`.
+
+On 2026-12-25 the demo's frame plumbing was made about figures (a `Spec` is one kind of them): with `?fullframes` the eight charts that do not stream are pixel for pixel what they were, and
+`tests/e2e/plot.mjs` (40 checks, the five new tabs among them) passes; the median frame was 0.4 ms (95th percentile 0.7 ms).
 
 The page asks the host for a frame only where the chart owes one (`Advance`), so a chart at rest draws nothing, and a frame that is drawn repaints the regions that differ (`CanvasHost`, `Damage`).
 `tests/e2e/plot.mjs` of fsharp-wasm-runtime drives it in headless Chromium and counts the calls that put ink on the canvas. Measured 2026-12-05 (35 checks, 3 runs, 0 failed): every kind draws
