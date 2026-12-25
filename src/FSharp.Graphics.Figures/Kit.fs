@@ -42,7 +42,8 @@ module Kit =
     type Spot = { At: Vec2; Align: TextAlign }
 
     let private boxOf (size: float32) (text: string) (s: Spot) : Rect =
-        let w = Axes.textWidthAt size text * 0.9f
+        // the width is an estimate, and two names that only just miss each other read as one: a third of the size stays free between them
+        let w = Axes.textWidthAt size text * 0.9f + size * 0.35f
         let left = match s.Align with TextAlign.Left -> s.At.X | TextAlign.Right -> s.At.X - w | _ -> s.At.X - w * 0.5f
         Rect.create left (s.At.Y - size * 0.6f) w (size * 1.2f)
 

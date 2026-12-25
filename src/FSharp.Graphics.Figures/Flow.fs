@@ -227,13 +227,18 @@ module Flow =
                                             Origin = [| r.X + r.W * 0.5f; r.Y + r.H * 0.5f; 0.0f; 0.0f |]; Ties = [| n.Names.[a]; n.Names.[b] |]
                                             Tip = Kit.tip "flow" (n.Names.[a] + " → " + n.Names.[b]) (Fmt.value w); Order = row.[a] + row.[b] }
                              | _ -> () |]
-                let names =
-                    [| if side >= th.TextPx then
-                         for v in order do
-                             let name = Kit.fit th (margin - 4.0f) n.Names.[v]
-                             let at = float32 row.[v] * side + side * 0.5f
-                             yield { Kit.label ("row/" + n.Names.[v]) (Vec2.create (left - 6.0f) (top + at)) th.TextPx th.Muted name with Ties = [| n.Names.[v] |]; Align = TextAlign.Right }
-                             // the columns are named where there is room for them across
-                             if Axes.textWidth th name <= side then
-                                 yield { Kit.label ("col/" + n.Names.[v]) (Vec2.create (left + at) (top - th.TextPx)) th.TextPx th.Muted name with Ties = [| n.Names.[v] |] } |]
-                Kit.drawing (Array.append cells names)))
+                let rows, columns =
+                    if side < th.TextPx then [||], [||]
+                    else
+                        order |> Array.map (fun v ->
+                            let name = Kit.fit th (margin - 4.0f) n.Names.[v]
+                            let at = float32 row.[v] * side + side * 0.5f
+                            { Kit.label ("row/" + n.Names.[v]) (Vec2.create (left - 6.0f) (top + at)) th.TextPx th.Muted name with Ties = [| n.Names.[v] |]; Align = TextAlign.Right }),
+                        // a column is named above it, or one line higher where its neighbour stands there
+                        order |> Array.map (fun v ->
+                            let x = left + float32 row.[v] * side + side * 0.5f
+                            let spots : Kit.Spot list = [ for line in [ 1.0f; 2.4f ] -> { At = Vec2.create x (top - line * th.TextPx); Align = TextAlign.Center } ]
+                            let name = Kit.fit th (2.0f * side) n.Names.[v]
+                            spots, { Kit.label ("col/" + n.Names.[v]) spots.Head.At th.TextPx th.Muted name with Ties = [| n.Names.[v] |] })
+                        |> Kit.declutter room Seq.empty
+                Kit.drawing (Array.concat [ cells; rows; columns ])))
