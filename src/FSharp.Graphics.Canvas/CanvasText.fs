@@ -4,35 +4,49 @@ open System
 open System.Collections.Generic
 open FSharp.Graphics.Core
 
-/// ITextEngine for the browser: the advance of each character comes from `measureText`, lines are broken greedily at
-/// spaces, vertical metrics follow the desktop engine's convention (line height = size * LineHeight, the first baseline
-/// centres the font's natural height in the line).  A glyph id is the UTF-16 code unit; the canvas host turns the
-/// glyphs of a line back into a string and draws it with `fillText`.
-type CanvasTextEngine() =
-    // advance widths per size: ASCII + Latin-1 is cached, everything else is measured on demand
+/// The weight argument of `runtime/gfx.js` for a font: the CSS weight, +1000 italic, +2000 monospace.
+module CanvasFace =
+    let code (font: FontId) : int =
+        let bold, italic, mono = Face.parts font
+        (if bold then 700 else 400) + (if italic then 1000 else 0) + (if mono then 2000 else 0)
+
+/// ITextEngine for the browser: the advance of each character comes from `measure` (the canvas's `measureText`; a test
+/// brings its own), lines are broken greedily at spaces, vertical metrics follow the desktop engine's convention (line
+/// height = size * LineHeight, the first baseline centres the font's natural height in the line).  A glyph id is the UTF-16
+/// code unit (a surrogate pair is one character: its advance is the first unit's, the second has none); the canvas host turns
+/// the glyphs of a line back into a string and draws it with `fillText`.
+type CanvasTextEngine(measure: string -> float -> int -> float) =
+    // advance widths per size and face: a table for ASCII + Latin-1, a dictionary by code point for everything else
     let cache = Dictionary<int, float32[]>()
+    let others = Dictionary<int64, float32>()
 
-    // one font and one weight, like the desktop host (TextStyle.Weight is not rendered there either)
-    let weight = 400
-
-    let advance (size: float32) (c: char) : float32 =
-        let key = int (size * 8.0f)
-        let table =
-            match cache.TryGetValue key with
-            | true, t -> t
-            | _ ->
-                let t = Array.create 256 (-1.0f)
-                cache.[key] <- t
-                t
-        let code = int c
-        if code < 256 then
-            let cached = table.[code]
-            if cached >= 0.0f then cached
+    // one font like the desktop host; its faces come with the FontId (TextStyle.Weight is not rendered, there neither)
+    let advance (size: float32) (weight: int) (text: string) (i: int) : float32 =
+        let c = text.[i]
+        if Char.IsLowSurrogate c && i > 0 && Char.IsHighSurrogate text.[i - 1] then 0.0f
+        else
+            let pair = Char.IsHighSurrogate c && i + 1 < text.Length && Char.IsLowSurrogate text.[i + 1]
+            let key = int (size * 8.0f) * 4096 + weight
+            let width () = float32 (measure (text.Substring(i, (if pair then 2 else 1))) (float size) weight)
+            if int c < 256 then
+                let table =
+                    match cache.TryGetValue key with
+                    | true, t -> t
+                    | _ ->
+                        let t = Array.create 256 (-1.0f)
+                        cache.[key] <- t
+                        t
+                if table.[int c] < 0.0f then table.[int c] <- width ()
+                table.[int c]
             else
-                let w = float32 (Gfx.measure (string c) (float size) weight)
-                table.[code] <- w
-                w
-        else float32 (Gfx.measure (string c) (float size) weight)
+                let code = if pair then 0x10000 + ((int c - 0xD800) <<< 10) + (int text.[i + 1] - 0xDC00) else int c
+                let wide = int64 key * 0x200000L + int64 code
+                match others.TryGetValue wide with
+                | true, w -> w
+                | _ ->
+                    let w = width ()
+                    others.[wide] <- w
+                    w
 
     /// Lay out one paragraph (no '\n'); `lineBreaks` receive the index of the first character of each line.
     let layoutParagraph (text: string) (style: TextStyle) (maxWidth: float32) (yOffset: float32) (glyphs: ResizeArray<GlyphPosition>) : float32 * int =
@@ -44,7 +58,10 @@ type CanvasTextEngine() =
         let wrap = style.Wrap && maxWidth > 0.0f && maxWidth < 1.0e7f
         let n = text.Length
         let adv = Array.zeroCreate<float32> n
-        for i in 0 .. n - 1 do adv.[i] <- advance size text.[i] + ls
+        let weight = CanvasFace.code style.FontId
+        for i in 0 .. n - 1 do
+            let w = advance size weight text i
+            adv.[i] <- if w = 0.0f then 0.0f else w + ls
         // greedy line breaking: start index of every line
         let starts = ResizeArray<int>()
         starts.Add 0
@@ -54,7 +71,7 @@ type CanvasTextEngine() =
         let mutable i = 0
         while i < n do
             let c = text.[i]
-            if wrap && c <> ' ' && x + adv.[i] > maxWidth && i > lineStart then
+            if wrap && c <> ' ' && x + adv.[i] > maxWidth && i > lineStart && not (Char.IsLowSurrogate c) then
                 // break after the last space of this line, otherwise inside the word
                 let breakAt = if lastSpace >= lineStart then lastSpace + 1 else i
                 starts.Add breakAt
@@ -94,6 +111,8 @@ type CanvasTextEngine() =
                 glyphs.Add { GlyphId = uint32 text.[k]; X = pen; Y = yOffset + firstBaseline + float32 l * lh; AdvanceX = adv.[k] }
                 pen <- pen + adv.[k]
         boxW, lines
+
+    new() = CanvasTextEngine(fun s size weight -> Gfx.measure s size weight)
 
     interface ITextEngine with
         member _.Layout(text, style, maxWidth) =
