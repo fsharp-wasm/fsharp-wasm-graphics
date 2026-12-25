@@ -171,8 +171,9 @@ module Atlas =
                   spot (at.X - r - 4.0f) at.Y TextAlign.Right
                   spot at.X (at.Y - r - th.TextPx * 0.7f) TextAlign.Center
                   spot at.X (at.Y + r + th.TextPx * 0.7f) TextAlign.Center ],
-                // the value stands with the name: under a finger there is no pointer to ask
-                { Kit.label ("place/" + p.Name + "/label") at th.TextPx th.Text (p.Name + "  " + Fmt.value p.Value) with Ties = [| p.Name |]; Order = 2 })
+                // the value stands with the name, where there is room for both: under a finger there is no pointer to ask
+                let full = { Kit.label ("place/" + p.Name + "/label") at th.TextPx th.Text (p.Name + "  " + Fmt.value p.Value) with Ties = [| p.Name |]; Order = 2 }
+                [ full; { full with Text = p.Name } ])
         let taken = sized |> Array.map (fun (_, at, r) -> Rect.create (at.X - r) (at.Y - r) (2.0f * r) (2.0f * r))
         Array.append dots (Kit.declutter room taken names)
 

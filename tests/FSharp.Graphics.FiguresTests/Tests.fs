@@ -378,6 +378,10 @@ let private atlasTests () =
     check "a place is as large as its value" (abs (b.Geo.[2] / a.Geo.[2] - 2.0f) < 0.05f)
     check "places are named" (has "place/Beta/label" p)
     check "a place says its value beside its name" ((mark "place/Beta/label" p).Text.StartsWith "Beta  16")
+    // a label that does not fit with its value still names
+    let long = Kit.label "long" (Vec2.create 0.0f 20.0f) 12.0f theme.Text "Product sales  97.39M"
+    let narrow = Kit.declutter (Rect.create 0.0f 0.0f 100.0f 40.0f) [] [| [ { At = Vec2.create 2.0f 20.0f; Align = TextAlign.Left } ], [ long; { long with Text = "Product sales" } ] |]
+    check "a label takes the shorter text where the longer has no room" (narrow.Length = 1 && narrow.[0].Text = "Product sales")
     check "the legend has the kinds" ((p.Legend |> Array.map (fun i -> i.Name)) = [| "areas"; "places"; "flows" |])
     let without (kind: string) = (Atlas.figure atlas).Layout { view with Hidden = [| kind |] }
     check "a kind can be switched off" (not (has "flow/Alpha/Beta" (without "flows")) && not (has "place/Alpha" (without "places")) && not (has "key/0" (without "areas")))

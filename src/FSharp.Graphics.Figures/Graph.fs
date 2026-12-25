@@ -368,6 +368,6 @@ module Graph =
                         |> Array.sortBy (fun v -> -(radius v), v)
                         |> Array.map (fun v ->
                             let name = n.Names.[v]
-                            spots v, { Kit.label ("name/" + name) at.[v] size th.Text name with Ties = [| name |]; Order = v })
+                            spots v, [ { Kit.label ("name/" + name) at.[v] size th.Text name with Ties = [| name |]; Order = v } ])
                         |> Kit.declutter room dots
                 Kit.drawing (Array.concat [ edges.ToArray(); heads.ToArray(); nodes; texts ])))

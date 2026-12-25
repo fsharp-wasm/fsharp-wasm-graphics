@@ -68,16 +68,17 @@ module Kit =
 
     let private overlap (a: Rect) (b: Rect) : bool = a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H
 
-    /// Labels that do not cover each other or the `taken` boxes: every one, in the order given (the important ones first), takes the first of its spots that is free and inside
-    /// `room`, and is left out if none is (the card of its mark still says the name).
-    let declutter (room: Rect) (taken: Rect seq) (labels: (Spot list * Mark)[]) : Mark[] =
+    /// Labels that do not cover each other or the `taken` boxes: every one, in the order given (the important ones first), is the first of its texts (the most telling first)
+    /// that one of its spots has room for, inside `room`; it is left out if none has (the card of its mark still says the name).
+    let declutter (room: Rect) (taken: Rect seq) (labels: (Spot list * Mark list)[]) : Mark[] =
         let occupied = ResizeArray<Rect>(taken)
         let free (box: Rect) =
             box.X >= room.X - 1.0f && box.X + box.W <= room.X + room.W + 1.0f && box.Y >= room.Y - 1.0f && box.Y + box.H <= room.Y + room.H + 1.0f
             && not (occupied |> Seq.exists (overlap box))
-        [| for spots, m in labels do
-             match spots |> List.tryFind (fun s -> free (boxOf m.Size m.Text s)) with
-             | Some s ->
+        let placed (spots: Spot list) (m: Mark) = spots |> List.tryFind (fun s -> free (boxOf m.Size m.Text s)) |> Option.map (fun s -> m, s)
+        [| for spots, texts in labels do
+             match texts |> List.tryPick (placed spots) with
+             | Some(m, s) ->
                  occupied.Add(boxOf m.Size m.Text s)
                  yield { m with Geo = [| s.At.X; s.At.Y |]; Origin = [| s.At.X; s.At.Y |]; Align = s.Align }
              | None -> () |]

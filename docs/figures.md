@@ -81,5 +81,5 @@ only a program with a world map carries. Its outline is one string literal longe
 ## Tests
 
 `tests/FSharp.Graphics.FiguresTests`: every layout, every family and every layer against what it has to mean (angles are shares, parts lie in their whole, circles do not overlap, a link of a
-layered graph runs down), what the figures share (hover, ties, grid, legend, plotter, SVG) the figures of a table, the geo readers, the projections and the maps. 149 checks, 0 failed, under .NET and as WebAssembly GC
+layered graph runs down), what the figures share (hover, ties, grid, legend, plotter, SVG) the figures of a table, the geo readers, the projections and the maps. 152 checks, 0 failed, under .NET and as WebAssembly GC
 (2026-12-25).
