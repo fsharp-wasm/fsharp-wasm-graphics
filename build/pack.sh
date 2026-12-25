@@ -20,9 +20,9 @@ if [[ -f "$CORE/FSharp.Wasm.Core/FSharp.Wasm.Core.fsproj" ]]; then
   dotnet pack "$CORE/FSharp.Wasm.Core/FSharp.Wasm.Core.fsproj" -c Release -p:Version="${1:-0.1.0-preview}" -o "$CORE_FEED" --nologo -v q
   export RestoreAdditionalProjectSources="$CORE_FEED"
 fi
-# order = dependency order, so that every package finds the ones below it
-for p in FSharp.Math FSharp.Graphics.Interact FSharp.Graphics.Core FSharp.Graphics.Primitives FSharp.Graphics.Scene FSharp.Graphics.SceneDsl FSharp.Graphics.Charts FSharp.Graphics.Charts.Live FSharp.Graphics.Diagrams FSharp.Graphics.Plot FSharp.Graphics.Plot.Live FSharp.Graphics.Icons \
-         FSharp.Graphics.Render FSharp.Graphics.Tea FSharp.Graphics.Widgets FSharp.Graphics.Canvas FSharp.Graphics.Host; do
-  dotnet pack "$ROOT/src/$p/$p.fsproj" -c Release -p:FSharpWasmCoreAsDependency=true "${VERSION_ARG[@]}" -o "$OUT" --nologo -v q
+# Every project of src/ that says IsPackable is packed (a list kept by hand is a list that forgets: the core's did).  Order does not matter: a package names the ones below it as
+# dependencies, and they are restored from the feed or from nuget.org.
+for proj in $(grep -l '<IsPackable>true' "$ROOT"/src/*/*.fsproj | sort); do
+  dotnet pack "$proj" -c Release -p:FSharpWasmCoreAsDependency=true "${VERSION_ARG[@]}" -o "$OUT" --nologo -v q
 done
 ls -1 "$OUT"
