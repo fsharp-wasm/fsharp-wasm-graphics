@@ -1,14 +1,15 @@
 namespace FSharp.Graphics.Plot
 
 open System
+open System.Collections.Generic
 open FSharp.Math
 open FSharp.Graphics.Core
 open FSharp.Graphics.Primitives
 open FSharp.Graphics.Scene
 open FSharp.Graphics.Charts
 
-/// What is under the pointer: the card says it, and `Key` and `Cluster` say which marks are lit.
-type Hover = { Anchor: Vec2; Title: string; Rows: (Color * string * string)[]; Key: string; Cluster: int }
+/// What is under the pointer: the card says it, and `Key`, `Cluster` and `Ties` say which marks are lit.  `Guide` is the line across the plot that marks a category (x0, y0, x1, y1).
+type Hover = { Anchor: Vec2; Title: string; Rows: (Color * string * string)[]; Key: string; Cluster: int; Ties: string[]; Guide: Rect voption }
 
 /// A chart as a spec, built by pipes:
 ///
@@ -107,10 +108,23 @@ module Plot =
             j <- i
         c
 
+    /// How far a point is from a polyline (x, y pairs).
+    let private fromLine (g: float32[]) (p: Vec2) : float32 =
+        let mutable best = Single.PositiveInfinity
+        for i in 0 .. g.Length / 2 - 2 do
+            let ax = g.[2 * i]
+            let ay = g.[2 * i + 1]
+            let dx = g.[2 * i + 2] - ax
+            let dy = g.[2 * i + 3] - ay
+            let len = dx * dx + dy * dy
+            let t = if len = 0.0f then 0.0f else max 0.0f (min 1.0f (((p.X - ax) * dx + (p.Y - ay) * dy) / len))
+            best <- min best (Vec2.distance (Vec2.create (ax + t * dx) (ay + t * dy)) p)
+        best
+
     /// How far the point is from the mark, inside it counting as nothing; infinity when the mark cannot be hovered.
     let private distance (m: Mark) (p: Vec2) : float32 =
         let g = m.Geo
-        if m.Tip.Name = "" || m.Alpha < 0.3f then Single.PositiveInfinity
+        if m.Tip.Name = "" || m.Alpha < 0.2f then Single.PositiveInfinity
         else
             match m.Kind with
             | RectMark when g.Length >= 4 -> if p.X >= g.[0] - 1.0f && p.X <= g.[0] + g.[2] + 1.0f && p.Y >= g.[1] - 1.0f && p.Y <= g.[1] + g.[3] + 1.0f then 0.0f else Single.PositiveInfinity
@@ -126,82 +140,118 @@ module Plot =
             | DotMark when g.Length >= 3 ->
                 let d = Vec2.distance (Vec2.create g.[0] g.[1]) p - g.[2]
                 if d <= 6.0f then max 0.0f d else Single.PositiveInfinity
+            | LineMark when g.Length >= 4 ->
+                let d = fromLine g p - m.Size * 0.5f
+                if d <= 4.0f then max 0.0f d else Single.PositiveInfinity
             | PolyMark when g.Length >= 6 -> if inside (Poly.points g 2) p then 0.0f else Single.PositiveInfinity
             | _ -> Single.PositiveInfinity
 
     let private row (m: Mark) : Color * string * string = (m.Fill, m.Tip.Name, m.Tip.Value)
 
+    let private within (r: Rect) (p: Vec2) : bool = p.X >= r.X && p.X <= r.X + r.W && p.Y >= r.Y && p.Y <= r.Y + r.H
+
+    let private found (m: Mark) (at: Vec2) (rows: Mark[]) (guide: Rect voption) : Hover option =
+        Some { Anchor = at; Title = m.Tip.Title; Rows = Array.map row rows; Key = m.Key; Cluster = m.Cluster; Ties = m.Ties; Guide = guide }
+
+    let rec private pickIn (pick: Pick) (plot: Rect) (tipped: Mark[]) (p: Vec2) : Hover option =
+        match pick with
+        | Panels panels ->
+            panels
+            |> Array.tryFind (fun c -> within c.Area p)
+            |> Option.bind (fun c -> pickIn c.Pick c.Plot (tipped |> Array.filter (fun m -> m.Key.StartsWith c.Key)) p)
+        | Across | Down ->
+            let across = (pick = Across)
+            let clustered = tipped |> Array.filter (fun m -> m.Cluster >= 0)
+            if not (within plot p) || clustered.Length = 0 then None
+            else
+                let along (m: Mark) = let a = Mark.anchor m in if across then a.X else a.Y
+                let target = if across then p.X else p.Y
+                let best = clustered |> Array.minBy (fun m -> abs (along m - target))
+                let rows = clustered |> Array.filter (fun m -> m.Cluster = best.Cluster)
+                let mean = (rows |> Array.sumBy along) / float32 rows.Length
+                let at = if across then Vec2.create mean p.Y else Vec2.create p.X mean
+                let guide = if across then Rect.create (MathF.Round mean) plot.Y 1.0f plot.H else Rect.create plot.X (MathF.Round mean) plot.W 1.0f
+                found best at rows (ValueSome guide)
+        | Nearest ->
+            // the nearest mark; of several as near, the one drawn last, which is the one on top
+            let mutable best = ValueNone
+            let mutable near = Single.PositiveInfinity
+            for m in tipped do
+                let d = distance m p
+                if not (Single.IsInfinity d) && d <= near then
+                    best <- ValueSome m
+                    near <- d
+            match best with
+            | ValueNone -> None
+            | ValueSome m ->
+                let rows = if m.Cluster >= 0 then tipped |> Array.filter (fun x -> x.Cluster = m.Cluster) else [| m |]
+                found m (Mark.anchor m) rows ValueNone
+
     /// What is at the point `p` of the chart as it is `shown`: for a chart with categories every mark of the category the pointer is over, otherwise the mark under it.
     let hover (plan: Plan) (shown: Keyframe) (p: Vec2) : Hover option =
-        let tipped = shown.Marks |> Array.filter (fun m -> m.Tip.Name <> "" && m.Alpha > 0.3f)
-        if plan.Mode <> 0 then
-            let pl = plan.Plot
-            if p.X < pl.X || p.X > pl.X + pl.W || p.Y < pl.Y || p.Y > pl.Y + pl.H then None
-            else
-                let along (m: Mark) = let a = Mark.anchor m in if plan.Mode = 1 then a.X else a.Y
-                let target = if plan.Mode = 1 then p.X else p.Y
-                let clustered = tipped |> Array.filter (fun m -> m.Cluster >= 0)
-                if clustered.Length = 0 then None
-                else
-                    let best = clustered |> Array.minBy (fun m -> abs (along m - target))
-                    let rows = clustered |> Array.filter (fun m -> m.Cluster = best.Cluster)
-                    let mean = (rows |> Array.sumBy along) / float32 rows.Length
-                    let at = if plan.Mode = 1 then Vec2.create mean p.Y else Vec2.create p.X mean
-                    Some { Anchor = at; Title = best.Tip.Title; Rows = Array.map row rows; Key = best.Key; Cluster = best.Cluster }
-        else
-            let near = tipped |> Array.map (fun m -> (distance m p, m)) |> Array.filter (fun (d, _) -> not (Single.IsInfinity d))
-            if near.Length = 0 then None
-            else
-                let (_, best) = near |> Array.minBy fst
-                let rows = if best.Cluster >= 0 then tipped |> Array.filter (fun m -> m.Cluster = best.Cluster) else [| best |]
-                Some { Anchor = Mark.anchor best; Title = best.Tip.Title; Rows = Array.map row rows; Key = best.Key; Cluster = best.Cluster }
+        pickIn plan.Pick plan.Plot (shown.Marks |> Array.filter (fun m -> m.Tip.Name <> "" && m.Alpha > 0.2f)) p
 
     /// The legend item at a point (what a click toggles).
     let legendAt (plan: Plan) (p: Vec2) : string option =
-        plan.Legend |> Array.tryFind (fun it -> p.X >= it.Box.X && p.X <= it.Box.X + it.Box.W && p.Y >= it.Box.Y && p.Y <= it.Box.Y + it.Box.H) |> Option.map (fun it -> it.Name)
+        plan.Legend |> Array.tryFind (fun it -> within it.Box p) |> Option.map (fun it -> it.Name)
+
+    // ---- what is lit ------------------------------------------------------------------------------------------------------------------------
+
+    let private shares (a: string[]) (b: string[]) : bool = a |> Array.exists (fun x -> Array.contains x b)
+
+    /// Which of the marks that are tied to data stay lit for these names.  One name lights its own marks, its links and what they link to; several (the pointer on a link) light the
+    /// marks that are about nothing else.
+    let private litBy (focus: string[]) (marks: Mark[]) : Mark -> bool =
+        if focus.Length = 1 then
+            let name = focus.[0]
+            let near = HashSet<string>()
+            for m in marks do
+                if Array.contains name m.Ties then
+                    for t in m.Ties do near.Add t |> ignore
+            fun m -> Array.contains name m.Ties || (m.Ties.Length = 1 && near.Contains m.Ties.[0])
+        else fun m -> m.Ties |> Array.forall (fun t -> Array.contains t focus)
 
     // ---- drawing --------------------------------------------------------------------------------------------------------------------------
 
-    /// What the chart says to assistive technology: its kinds, series and ranges.
-    let describe (spec: Spec) : string =
-        let kind (k: ChartKind) =
-            match k with
-            | LineChart -> "line" | AreaChart -> "area" | BarChart -> "bar" | ScatterChart -> "scatter" | BubbleChart -> "bubble" | WaterfallChart -> "waterfall"
-            | PieChart -> "pie" | DonutChart -> "donut" | PolarChart -> "polar area" | RadarChart -> "radar" | GaugeChart -> "gauge" | FunnelChart -> "funnel" | TreemapChart -> "treemap"
-        let one (s: Series) =
-            let ys = s.Ys |> Array.filter (fun v -> not (Double.IsNaN v))
-            if ys.Length = 0 then s.Name + " (" + kind s.Kind + ", no values)"
-            else s.Name + " (" + kind s.Kind + ", " + string ys.Length + " values from " + Fmt.value (Array.min ys) + " to " + Fmt.value (Array.max ys) + ")"
-        String.Join("; ", spec.Series |> Array.map one) + (if spec.Categories.Length > 0 then ". Categories: " + String.Join(", ", spec.Categories) else "")
+    /// What a chart of a spec says to assistive technology: its kinds, series and ranges.
+    let describe (spec: Spec) : string = Describe.spec spec
 
-    /// The chart as a scene: `shown` are the marks as they are now (see `Plotter`), `pointer` is where the pointer is over the chart, which lights what is under it and shows its card.
-    let scene (plan: Plan) (shown: Keyframe) (pointer: Vec2 option) : Scene =
+    /// The chart as a scene: `shown` are the marks as they are now (see `Plotter`), `pointer` is where the pointer is over the chart, which lights what is under it and shows its
+    /// card; without a pointer on a mark, the marks of the `selected` names stay lit.
+    let sceneWith (selected: string[]) (plan: Plan) (shown: Keyframe) (pointer: Vec2 option) : Scene =
         let th = plan.View.Theme
-        let spec = plan.Spec
+        let head = plan.Head
         let size = plan.View.Size
         let h = match pointer with Some p -> hover plan shown p | None -> None
         let lit (m: Mark) : bool =
             match h with
             | Some hv -> m.Key = hv.Key || (hv.Cluster >= 0 && m.Cluster = hv.Cluster)
             | None -> true
+        // the names of the data that the pointer, or else the selection, asks to see
+        let focus =
+            match h with
+            | Some hv when hv.Ties.Length > 0 -> ValueSome(litBy hv.Ties shown.Marks)
+            | None when selected.Length > 0 -> ValueSome(fun (m: Mark) -> shares m.Ties selected)
+            | _ -> ValueNone
         let drawn (m: Mark) : Scene =
             let data = m.Tip.Name <> ""
-            let emphasis = if h.IsSome && data && (m.Kind = RectMark || m.Kind = ArcMark || m.Kind = PolyMark) && not (lit m) then 0.55f else 1.0f
+            let emphasis =
+                match focus with
+                | ValueSome keep when m.Ties.Length > 0 -> if keep m || (h.IsSome && lit m) then 1.0f else 0.2f
+                | _ -> if h.IsSome && data && (m.Kind = RectMark || m.Kind = ArcMark || m.Kind = PolyMark) && not (lit m) then 0.55f else 1.0f
             let m = if m.Kind = DotMark && data && h.IsSome && lit m then { m with Geo = [| m.Geo.[0]; m.Geo.[1]; m.Geo.[2] + 2.0f |] } else m
-            Draw.mark th spec emphasis m
+            Draw.mark th head.Style emphasis m
         let body = shown.Marks |> Array.filter (fun m -> m.Kind <> LabelMark)
         let text = shown.Marks |> Array.filter (fun m -> m.Kind = LabelMark)
-        let pl = plan.Plot
         let guide =
             match h with
-            | Some hv when plan.Mode = 1 -> Parts.box (MathF.Round hv.Anchor.X) pl.Y 1.0f pl.H (Color.withAlpha 0.5f th.Muted)
-            | Some hv when plan.Mode = 2 -> Parts.box pl.X (MathF.Round hv.Anchor.Y) pl.W 1.0f (Color.withAlpha 0.5f th.Muted)
+            | Some { Guide = ValueSome g } -> Parts.box g.X g.Y g.W g.H (Color.withAlpha 0.5f th.Muted)
             | _ -> Empty
         let card = match h with Some hv -> Draw.card th size hv.Anchor hv.Title hv.Rows | None -> Empty
-        let name = if spec.Title = "" then "Chart" else spec.Title
-        Parts.describe "plot" name (describe spec)
+        let name = if head.Title = "" then "Chart" else head.Title
+        Parts.describe "plot" name head.Says
             (Group [ Parts.box 0.0f 0.0f size.X size.Y th.Background
-                     Page.heading th spec size
+                     Page.heading th head.Title head.Subtitle size
                      plan.Chrome shown.Domains
                      guide
                      Group [ for m in body -> drawn m ]
@@ -209,6 +259,23 @@ module Plot =
                      plan.Front shown.Domains
                      Page.legend th plan.Legend
                      card ])
+
+    /// `sceneWith` the selection of the view the plan was made for.
+    let scene (plan: Plan) (shown: Keyframe) (pointer: Vec2 option) : Scene = sceneWith plan.View.Selected plan shown pointer
+
+    /// The chart with a click on a mark that is tied to data: `onSelect` hears its names.  `shown` is asked at the time of the click.
+    let selecting (plan: Plan) (shown: unit -> Keyframe) (onSelect: string[] -> unit) (content: Scene) : Scene =
+        Reactive(
+            (fun ev ->
+                match ev with
+                | PointerDown(p, 0) ->
+                    match hover plan (shown ()) p with
+                    | Some h when h.Ties.Length > 0 ->
+                        onSelect h.Ties
+                        true
+                    | _ -> false
+                | _ -> false),
+            content)
 
     /// The chart with the handlers of a pointer: `onPointer` hears where it is over the chart (None when it leaves), `onToggle` the name of a legend item that was clicked.  Keep the
     /// pointer and the names that are off in the application's state, and give the pointer to `scene` and the names to the `View`.
@@ -230,39 +297,3 @@ module Plot =
                     | None -> false
                 | _ -> false),
             content)
-
-/// A chart that moves: it keeps what is shown, and when it is given another spec (or the viewer switches a series off) the marks that stay slide to their new places, new ones grow in
-/// and gone ones shrink away.  Pure in the clock: give it the time in milliseconds and it tells what is shown then.
-type Plotter() =
-    let mutable plan : Plan voption = ValueNone
-    let mutable tween = Tween.still Keyframe.empty
-
-    /// The plan that is shown or on its way.
-    member _.Plan : Plan voption = plan
-
-    /// Bring the plotter to this spec and view at time `now`.  The first one grows in from nothing; a spec that is the same object does nothing; a resize moves the marks at once.
-    member _.Update(now: float32, view: View, spec: Spec) : unit =
-        let same, resized =
-            match plan with
-            | ValueSome p ->
-                let s = obj.ReferenceEquals(p.Spec, spec)
-                (s && View.same p.View view, s && obj.ReferenceEquals(p.View.Theme, view.Theme) && p.View.Hidden = view.Hidden)
-            | ValueNone -> (false, false)
-        if not same then
-            let next = Plot.plan view spec
-            tween <-
-                if resized then Tween.still next.Target
-                else Tween.retarget (if plan.IsSome then Tween.at tween now else Keyframe.empty) next.Target now spec.Motion
-            plan <- ValueSome next
-
-    /// The marks and axes as they are at `now`.
-    member _.Shown(now: float32) : Keyframe = Tween.at tween now
-
-    /// True until the change has arrived: the host draws a frame every time while it is.
-    member _.IsAnimating(now: float32) : bool = plan.IsSome && not (Tween.isDone tween now)
-
-    /// The scene at `now`, with the pointer over the chart (or not).
-    member this.Frame(now: float32, pointer: Vec2 option) : Scene =
-        match plan with
-        | ValueSome p -> Plot.scene p (Tween.at tween now) pointer
-        | ValueNone -> Empty

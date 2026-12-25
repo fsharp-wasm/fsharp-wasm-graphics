@@ -314,11 +314,11 @@ module internal Cartesian =
             Rect.create (MathF.Round(inner.X + m.[0])) (MathF.Round(inner.Y + m.[3])) (MathF.Round(max 40.0f (inner.W - m.[0] - m.[1]))) (MathF.Round(max 40.0f (inner.H - m.[2] - m.[3])))
         let horizontal = spec.Horizontal && not numericX
         let sp = { Plot = plot; Horizontal = horizontal; Scales = scales; Domains = domains }
-        { Spec = spec
+        { Head = Describe.head spec
           View = view
           Plot = plot
           Legend = legend
           Target = { Marks = marks th spec sp ls nCats numericX; Domains = domains }
           Chrome = (fun d -> Axes.chrome th spec spec.Categories numericX hasY2 { sp with Domains = d })
           Front = (fun d -> Axes.front th spec numericX { sp with Domains = d })
-          Mode = (if numericX then 0 elif horizontal then 2 else 1) }
+          Pick = (if numericX then Nearest elif horizontal then Down else Across) }

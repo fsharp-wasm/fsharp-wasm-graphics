@@ -11,13 +11,14 @@ open FSharp.Graphics.Plot
 ///
 /// - an edit that changes what the spec reads runs the spec and the scene: the marks that stay slide to their new places, new ones grow in, gone ones shrink away;
 /// - a frame of that animation (`Advance`) runs the scene only, and a chart that has arrived is not run at all;
-/// - the pointer, a click on the legend and a resize run the scene (and the layout when the view changed), never the spec.
+/// - the pointer, a click (on the legend: a series off or on; on a mark: its data selected) and a resize run the scene (and the layout when the view changed), never the spec.
 ///
 /// `now` is the time of the host's clock in milliseconds (`performance.now`), the same clock that `Advance` is given; the first frame grows in from nothing at `now`.
-type LivePlot(doc: Doc, spec: Calc<Spec>, theme: Theme, width: float32, height: float32, now: float32) =
+/// `feed` gives the plotter what is to be shown: it reads the spec or the figure, which is what makes an edit reach the chart.
+type LivePlot(doc: Doc, feed: Plotter -> float32 -> View -> unit, theme: Theme, width: float32, height: float32, now: float32) =
     let plotter = Plotter()
     let clock = Source<float32>(doc.Engine, now, fun a b -> a = b)
-    let view = Source<View>(doc.Engine, View.make width height theme, View.same)
+    let view = Source<View>(doc.Engine, View.make width height theme, fun a b -> View.same a b && a.Selected = b.Selected)
     let pointer =
         Source<Vec2 option>(doc.Engine, None, fun a b ->
             match a, b with
@@ -35,7 +36,7 @@ type LivePlot(doc: Doc, spec: Calc<Spec>, theme: Theme, width: float32, height: 
         Live.derived doc Empty (fun () ->
             clock.Value |> ignore
             owed <- true
-            plotter.Update(time, view.Value, spec.Value)
+            feed plotter time view.Value
             plotter.Frame(time, pointer.Value))
 
     let onPointer (p: Vec2 option) : unit =
@@ -46,12 +47,16 @@ type LivePlot(doc: Doc, spec: Calc<Spec>, theme: Theme, width: float32, height: 
         view.Set(View.toggle view.Peek name) |> ignore
         doc.Engine.Flush() |> ignore
 
-    /// The chart with the handlers of a pointer and of the legend: a click on an item of the legend switches the series (or the slice) off and on again.
+    let onSelect (names: string[]) : unit =
+        view.Set(names |> Array.fold View.select view.Peek) |> ignore
+        doc.Engine.Flush() |> ignore
+
+    /// The chart with the handlers of a pointer and of clicks: an item of the legend switches its series (or slice) off and on again, a mark tied to data selects it.
     let scene =
         Live.derived doc Empty (fun () ->
             let c = content.Value
             match plotter.Plan with
-            | ValueSome p -> Plot.interactive p onPointer onToggle c
+            | ValueSome p -> c |> Plot.selecting p (fun () -> plotter.Shown time) onSelect |> Plot.interactive p onPointer onToggle
             | ValueNone -> c)
 
     /// The scene of the chart: read it after a flush.
@@ -88,6 +93,11 @@ type LivePlot(doc: Doc, spec: Calc<Spec>, theme: Theme, width: float32, height: 
         view.Set(View.toggle view.Peek name) |> ignore
         doc.Engine.Flush()
 
+    /// A name of the data selected (its marks stay lit), or no longer: what one chart is asked for, another can be given.
+    member _.Select(name: string) : Flushed =
+        view.Set(View.select view.Peek name) |> ignore
+        doc.Engine.Flush()
+
     /// The pointer over the chart (None when it left).
     member _.Hover(p: Vec2 option) : Flushed =
         pointer.Set p |> ignore
@@ -106,4 +116,8 @@ module PlotLive =
 
     /// A chart of a spec on the data graph, `now` being the time of the host's clock.
     let chart (doc: Doc) (spec: Calc<Spec>) (theme: Theme) (width: float32) (height: float32) (now: float32) : LivePlot =
-        LivePlot(doc, spec, theme, width, height, now)
+        LivePlot(doc, (fun p t v -> p.Update(t, v, spec.Value)), theme, width, height, now)
+
+    /// The same for a figure that is worked out from the document (a calc, so that it is the same object until what it reads changes).
+    let figure (doc: Doc) (figure: Calc<Figure>) (theme: Theme) (width: float32) (height: float32) (now: float32) : LivePlot =
+        LivePlot(doc, (fun p t v -> p.Update(t, v, figure.Value)), theme, width, height, now)

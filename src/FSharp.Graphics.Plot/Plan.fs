@@ -7,33 +7,60 @@ open FSharp.Graphics.Primitives
 open FSharp.Graphics.Scene
 open FSharp.Graphics.Charts
 
-/// What a layout needs besides the spec: the size of the chart, its colours and the names that the viewer has switched off in the legend (series, or the slices of a pie).
-type View = { Size: Vec2; Theme: Theme; Hidden: string[] }
+/// What a layout needs besides the spec: the size of the chart, its colours, the names that the viewer has switched off in the legend (series, or the slices of a pie) and the names of
+/// the data that are selected (`Mark.Ties`), which the drawing keeps lit and no layout reads.
+type View = { Size: Vec2; Theme: Theme; Hidden: string[]; Selected: string[] }
 
 module View =
-    let make (w: float32) (h: float32) (theme: Theme) : View = { Size = Vec2.create w h; Theme = theme; Hidden = [||] }
+    let make (w: float32) (h: float32) (theme: Theme) : View = { Size = Vec2.create w h; Theme = theme; Hidden = [||]; Selected = [||] }
     let isHidden (v: View) (name: string) : bool = Array.contains name v.Hidden
+    let private flip (name: string) (names: string[]) : string[] =
+        if Array.contains name names then names |> Array.filter (fun n -> n <> name) else Array.append names [| name |]
     /// Nothing about the layout would differ: the same size, the same names switched off, and the same theme (by reference: a theme is made once and kept).
     let same (a: View) (b: View) : bool = a.Size = b.Size && obj.ReferenceEquals(a.Theme, b.Theme) && a.Hidden = b.Hidden
     /// The view with `name` switched off, or on again when it was off.
-    let toggle (v: View) (name: string) : View =
-        if isHidden v name then { v with Hidden = v.Hidden |> Array.filter (fun n -> n <> name) } else { v with Hidden = Array.append v.Hidden [| name |] }
+    let toggle (v: View) (name: string) : View = { v with Hidden = flip name v.Hidden }
+    /// The view with `name` of the data selected, or no longer.
+    let select (v: View) (name: string) : View = { v with Selected = flip name v.Selected }
 
 /// One entry of the legend and the box it occupies, which is what a click on it hits.
 type LegendItem = { Name: string; Color: Color; On: bool; Box: Rect }
 
-/// A chart laid out for one spec and one view: where the plot is, the marks it is made of (the target of the next tween), what stands behind them (`Chrome`, drawn from the domains
+/// What every chart says about itself, whatever made it: its titles, what it tells assistive technology, how its marks look and how they move.
+type Head =
+    { Title: string
+      Subtitle: string
+      Says: string
+      Style: Style
+      Motion: Motion }
+
+module Head =
+    let empty : Head = { Title = ""; Subtitle = ""; Says = ""; Style = Style.standard; Motion = Motion.standard }
+
+/// What the pointer picks.
+type Pick =
+    /// The mark under it (or nearest to it).
+    | Nearest
+    /// Every mark of the category it is over: the categories run across the plot.
+    | Across
+    /// The same, the categories running down the plot.
+    | Down
+    /// A chart made of charts: each panel picks for itself among the marks whose keys begin with its `Key`.
+    | Panels of Panel[]
+
+and Panel = { Area: Rect; Key: string; Plot: Rect; Pick: Pick }
+
+/// A chart laid out for one view: where the plot is, the marks it is made of (the target of the next tween), what stands behind them (`Chrome`, drawn from the domains
 /// that the tween is at), what stands in front of them (`Front`: the labels of the annotations, which a bar must not cover), and the legend.
 type Plan =
-    { Spec: Spec
+    { Head: Head
       View: View
       Plot: Rect
       Legend: LegendItem[]
       Target: Keyframe
       Chrome: float[] -> Scene
       Front: float[] -> Scene
-      /// What the pointer picks: 0 the mark nearest to it, 1 every mark of the category it is over (the categories run across the plot), 2 the same when they run down it.
-      Mode: int }
+      Pick: Pick }
 
 /// Numbers as text.
 module Fmt =
@@ -54,6 +81,23 @@ module Fmt =
 
     let percent (v: float) : string = trim (Format.fixedPoint 1 v) + "%"
 
+/// What a chart of a spec says about itself.
+module Describe =
+    let private kind (k: ChartKind) =
+        match k with
+        | LineChart -> "line" | AreaChart -> "area" | BarChart -> "bar" | ScatterChart -> "scatter" | BubbleChart -> "bubble" | WaterfallChart -> "waterfall"
+        | PieChart -> "pie" | DonutChart -> "donut" | PolarChart -> "polar area" | RadarChart -> "radar" | GaugeChart -> "gauge" | FunnelChart -> "funnel" | TreemapChart -> "treemap"
+
+    /// Its kinds, series and ranges.
+    let spec (spec: Spec) : string =
+        let one (s: Series) =
+            let ys = s.Ys |> Array.filter (fun v -> not (Double.IsNaN v))
+            if ys.Length = 0 then s.Name + " (" + kind s.Kind + ", no values)"
+            else s.Name + " (" + kind s.Kind + ", " + string ys.Length + " values from " + Fmt.value (Array.min ys) + " to " + Fmt.value (Array.max ys) + ")"
+        String.Join("; ", spec.Series |> Array.map one) + (if spec.Categories.Length > 0 then ". Categories: " + String.Join(", ", spec.Categories) else "")
+
+    let head (s: Spec) : Head = { Title = s.Title; Subtitle = s.Subtitle; Says = spec s; Style = s.Style; Motion = s.Motion }
+
 /// The frame around a chart: its titles and its legend, and the room they leave.
 module Page =
     let private pad = 14.0f
@@ -64,11 +108,11 @@ module Page =
     let private itemWidth (th: Theme) (name: string) : float32 = 18.0f + Axes.textWidth th name + 18.0f
 
     /// The area that is left for the chart (its plot and its axis labels) and the legend items with their boxes.
-    let layout (th: Theme) (spec: Spec) (size: Vec2) (items: (string * Color * bool)[]) : Rect * LegendItem[] =
+    let frame (th: Theme) (title: string) (subtitle: string) (at: LegendAt) (size: Vec2) (items: (string * Color * bool)[]) : Rect * LegendItem[] =
         let px = th.TextPx
-        let head = (if spec.Title <> "" then px * 2.0f else 0.0f) + (if spec.Subtitle <> "" then px * 1.6f else 0.0f) + (if spec.Title <> "" || spec.Subtitle <> "" then 6.0f else 0.0f)
+        let head = (if title <> "" then px * 2.0f else 0.0f) + (if subtitle <> "" then px * 1.6f else 0.0f) + (if title <> "" || subtitle <> "" then 6.0f else 0.0f)
         let rowH = px * 2.0f
-        match spec.Legend with
+        match at with
         | LegendRight when items.Length > 0 ->
             let w = items |> Array.fold (fun m (n, _, _) -> max m (itemWidth th n)) 0.0f
             let boxes = items |> Array.mapi (fun i (n, c, on) -> { Name = n; Color = c; On = on; Box = Rect.create (size.X - pad - w) (pad + head + float32 i * rowH) w rowH })
@@ -88,7 +132,7 @@ module Page =
                 used <- used + widths.[i]
             let rows = row + 1
             let rowWidth (r: int) = Array.fold2 (fun s k w -> if k = r then s + w else s) 0.0f rowOf widths
-            let top = spec.Legend = LegendTop
+            let top = (at = LegendTop)
             let y0 = if top then pad + head else size.Y - pad - float32 rows * rowH
             let cursor = Array.init rows (fun r -> (size.X - rowWidth r) * 0.5f)
             let boxes =
@@ -104,11 +148,14 @@ module Page =
             (inner, boxes)
         | _ -> (Rect.create pad (pad + head) (max 40.0f (size.X - pad * 2.0f)) (max 40.0f (size.Y - pad * 2.0f - head)), [||])
 
-    let heading (th: Theme) (spec: Spec) (size: Vec2) : Scene =
+    /// The room of a chart of this spec.
+    let layout (th: Theme) (spec: Spec) (size: Vec2) (items: (string * Color * bool)[]) : Rect * LegendItem[] = frame th spec.Title spec.Subtitle spec.Legend size items
+
+    let heading (th: Theme) (title: string) (subtitle: string) (size: Vec2) : Scene =
         let px = th.TextPx
-        Group [ (if spec.Title = "" then Empty else Parts.text th (px * 1.35f) th.Text TextAlign.Left pad pad (size.X - pad * 2.0f) spec.Title)
-                (if spec.Subtitle = "" then Empty
-                 else Parts.text th px th.Muted TextAlign.Left pad (pad + (if spec.Title = "" then 0.0f else px * 2.0f)) (size.X - pad * 2.0f) spec.Subtitle) ]
+        Group [ (if title = "" then Empty else Parts.text th (px * 1.35f) th.Text TextAlign.Left pad pad (size.X - pad * 2.0f) title)
+                (if subtitle = "" then Empty
+                 else Parts.text th px th.Muted TextAlign.Left pad (pad + (if title = "" then 0.0f else px * 2.0f)) (size.X - pad * 2.0f) subtitle) ]
 
     /// The legend; an item that is switched off is dimmed and struck through.
     let legend (th: Theme) (items: LegendItem[]) : Scene =
