@@ -129,6 +129,11 @@ differently from one that does not (reproduced 2026-12-05 in a page of twenty li
 and its undo, the picture is the one that was there except for 333 of 720 000 pixels on the edge of the line (195 after an undo of new data), none of them far from what it was; `?fullframes` draws
 every frame whole and the pictures are identical. The test judges "the same picture" by that tolerance (`drift`), not by a hash.
 
+## Figures
+
+A chart of a `Spec` is one of many things that lay themselves out as marks. A `Figure` is `{ Layout: View -> Plan }`; `Plot.Live`, the `Plotter`, the hover card, the legend, the selection,
+`Figure.grid` and the SVG export work on any of them. The graphs, hierarchies and statistical charts built on this are in [figures.md](figures.md).
+
 ## What it does not do
 
 - Plot is for thousands of marks, not millions. A line of a million samples is a `Pyramid` of the Charts library.

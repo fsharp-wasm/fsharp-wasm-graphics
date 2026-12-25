@@ -41,6 +41,9 @@ jobs:
       - name: Plot on the data graph (a chart of the columns of a document - what an edit, a frame, the pointer and an idle chart cost)
         run: dotnet run --project tests/FSharp.Graphics.PlotLiveTests/FSharp.Graphics.PlotLiveTests.fsproj -c Release
 
+      - name: Figures tests (graphs, flows, hierarchies, layered and statistical charts, what every figure shares, SVG)
+        run: dotnet run --project tests/FSharp.Graphics.FiguresTests/FSharp.Graphics.FiguresTests.fsproj -c Release
+
       - name: Canvas tests (which part of the picture a frame changed)
         run: dotnet run --project tests/FSharp.Graphics.CanvasTests/FSharp.Graphics.CanvasTests.fsproj -c Release
 
