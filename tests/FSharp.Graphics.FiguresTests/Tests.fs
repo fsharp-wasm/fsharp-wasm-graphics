@@ -289,6 +289,117 @@ let tableTests () =
         | Ok n -> check "tables: a network of the table is a figure" ((starting "flow/" (Flow.sankey "s" n |> layout)).Length > 0)
         | Error e -> check ("network: " + e) false
 
+// ── maps ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// Two squares: one with a hole, and one apart; named the two ways GeoJSON names things.
+let private squares =
+    """{"type":"FeatureCollection","features":[
+      {"type":"Feature","properties":{"name":"West"},"geometry":{"type":"Polygon","coordinates":[[[0,0],[40,0],[40,40],[0,40],[0,0]],[[10,10],[10,30],[30,30],[30,10],[10,10]]]}},
+      {"type":"Feature","id":"East","geometry":{"type":"MultiPolygon","coordinates":[[[[60,0],[100,0],[100,40],[60,40],[60,0]]],[[[110,0],[120,0],[120,10],[110,0]]]]}},
+      {"type":"Feature","properties":{"name":"A point"},"geometry":{"type":"Point","coordinates":[1,2]}}]}"""
+
+/// The same border once: two unit squares side by side, the second goes along the shared arc backwards.
+let private topology =
+    """{"type":"Topology","transform":{"scale":[2,2],"translate":[10,20]},
+        "arcs":[[[1,0],[0,1]],[[1,1],[-1,0],[0,-1],[1,0]],[[1,0],[1,0],[0,1],[-1,0]]],
+        "objects":{"cells":{"type":"GeometryCollection","geometries":[
+          {"type":"Polygon","arcs":[[0,1]],"properties":{"name":"left"}},
+          {"type":"Polygon","arcs":[[2,-1]],"id":7}]}}}"""
+
+let private regionsOf (text: string) : Region[] =
+    match Geo.read "" text with
+    | Ok r -> r
+    | Error _ -> [||]
+
+let private geoTests () =
+    let regions = regionsOf squares
+    check "geojson: what has an area is a region" (regions.Length = 2 && regions.[0].Name = "West" && regions.[1].Name = "East")
+    check "geojson: holes and parts are kept" (regions.[0].Polygons.Length = 1 && regions.[0].Polygons.[0].Length = 2 && regions.[1].Polygons.Length = 2)
+    let cells = regionsOf topology
+    check "topojson: names and ids" (cells.Length = 2 && cells.[0].Name = "left" && cells.[1].Name = "7")
+    let ring = if cells.Length = 2 then cells.[1].Polygons.[0].[0] else [||]
+    check "topojson: steps on a grid, an arc backwards, the joint once"
+        (ring.Length = 5 && ring.[0] = Geo.at 12.0f 20.0f && ring.[1] = Geo.at 14.0f 20.0f && ring.[2] = Geo.at 14.0f 22.0f && ring.[3] = Geo.at 12.0f 22.0f && ring.[4] = ring.[0])
+    let across =
+        regionsOf """{"type":"Polygon","coordinates":[[[170,0],[-170,0],[-170,10],[170,10],[170,0]]]}"""
+    let lons (ring: LonLat[]) = ring |> Array.map (fun p -> p.Lon)
+    check "an area across the 180th meridian is its two halves"
+        (across.Length = 1 && across.[0].Polygons.Length = 2
+         && across.[0].Polygons |> Array.forall (fun p -> let l = lons p.[0] in Array.max l - Array.min l = 10.0f && Array.max (Array.map abs l) = 180.0f))
+    let cap = regionsOf """{"type":"Polygon","coordinates":[[[-180,-80],[-60,-70],[60,-75],[180,-80],[-180,-80]]]}"""
+    let around = regionsOf """{"type":"Polygon","coordinates":[[[0,-70],[120,-70],[-120,-70],[0,-70]]]}"""
+    check "a ring around a pole is closed over it"
+        (cap.[0].Polygons.Length = 1 && around.[0].Polygons |> Array.forall (fun p -> p.[0] |> Array.forall (fun q -> abs q.Lon <= 180.0f)))
+    check "a layer that is not there is an error" (match Geo.read "roads" topology with Error _ -> true | Ok _ -> false)
+    check "what is no geometry is an error" (match Geo.read "" "[1,2]", Geo.read "" "{" with Error _, Error _ -> true | _ -> false)
+    let size (p: Projection) (lat: float32) =
+        let a = p.Place(Geo.at 0.0f lat)
+        let b = p.Place(Geo.at 10.0f lat)
+        let c = p.Place(Geo.at 0.0f (lat + 1.0f))
+        (b.X - a.X) * (a.Y - c.Y)
+    check "equal earth keeps the areas" (abs (size Projection.equalEarth 60.0f / size Projection.equalEarth 0.0f - 0.495f) < 0.03f)
+    check "mercator stretches them" (size Projection.mercator 60.0f / size Projection.mercator 0.0f > 1.9f)
+    check "mercator stays finite at the poles" (finite (Projection.mercator.Place(Geo.at 0.0f 90.0f)).Y)
+    check "north is up" (Projection.all |> Array.forall (fun p -> (p.Place(Geo.at 5.0f 50.0f)).Y < (p.Place(Geo.at 5.0f 40.0f)).Y))
+
+let private atlas =
+    Atlas.create "Sales" (regionsOf squares)
+    |> Atlas.projection Projection.equirectangular
+    |> Atlas.values [ "West", 10.0; "East", 30.0; "Nowhere", 5.0 ]
+    |> Atlas.places [ { Name = "Alpha"; At = Geo.at 5.0f 5.0f; Value = 4.0 }; { Name = "Beta"; At = Geo.at 80.0f 20.0f; Value = 16.0 } ]
+    |> Atlas.flows [ { From = "Alpha"; To = "Beta"; Value = 9.0 }; { From = "Alpha"; To = "Gamma"; Value = 1.0 } ]
+
+let private atlasTests () =
+    let p = layout (Atlas.figure atlas)
+    check "a map is sound" (sound p)
+    let west = mark "area/West/0" p
+    let east = mark "area/East/0" p
+    check "the values colour the areas" (west.Fill <> east.Fill && west.Tip.Value = "10" && east.Tip.Value = "30")
+    check "the key runs from the lowest to the highest" (has "key/0" p && (mark "key/lo" p).Text = "10" && (mark "key/hi" p).Text = "30")
+    check "the description counts what has no place" ((p.Head.Says.Contains "1 value for no area") && (p.Head.Says.Contains "1 flow without both places"))
+    check "every point of an area is in the room"
+        (marks p |> Array.forall (fun m -> m.Kind <> PolyMark || (m.Geo |> Array.forall (fun v -> v >= -0.5f && v <= 640.5f))))
+    // the corners of West on the screen, from its border
+    let border = (mark "area/West/0/border/0" p).Geo
+    let at (fx: float32) (fy: float32) =
+        let xs = Array.init (border.Length / 2) (fun i -> border.[2 * i])
+        let ys = Array.init (border.Length / 2) (fun i -> border.[2 * i + 1])
+        Vec2.create (Array.min xs + (Array.max xs - Array.min xs) * fx) (Array.min ys + (Array.max ys - Array.min ys) * fy)
+    let under (q: Vec2) = match Plot.hover p p.Target q with Some h -> h.Ties | None -> [||]
+    check "the pointer finds the area" (under (at 0.1f 0.5f) = [| "West" |])
+    check "the hole of an area is not the area" (under (at 0.5f 0.5f) = [||])
+    let lane = mark "flow/Alpha/Beta" p
+    check "a flow ties its ends and needs both" (lane.Ties = [| "Alpha"; "Beta" |] && not (has "flow/Alpha/Gamma" p))
+    let a = mark "place/Alpha" p
+    let b = mark "place/Beta" p
+    check "a place is as large as its value" (abs (b.Geo.[2] / a.Geo.[2] - 2.0f) < 0.05f)
+    check "places are named" (has "place/Beta/label" p)
+    check "the legend has the kinds" ((p.Legend |> Array.map (fun i -> i.Name)) = [| "areas"; "places"; "flows" |])
+    let without (kind: string) = (Atlas.figure atlas).Layout { view with Hidden = [| kind |] }
+    check "a kind can be switched off" (not (has "flow/Alpha/Beta" (without "flows")) && not (has "place/Alpha" (without "places")) && not (has "key/0" (without "areas")))
+    let signed = layout (Atlas.figure (atlas |> Atlas.values [ "West", -5.0; "East", 5.0 ]))
+    check "both sides of zero are two hues" ((mark "area/West/0" signed).Fill.R > (mark "area/West/0" signed).Fill.G && (mark "area/East/0" signed).Fill.G > (mark "area/East/0" signed).Fill.R)
+    let bare = layout (Atlas.figure (Atlas.create "Bare" (regionsOf squares)))
+    check "a map without values has no key and no legend" (sound bare && bare.Legend.Length = 0 && not (has "key/0" bare))
+    check "an empty map is a plan" ((marks (layout (Atlas.figure (Atlas.create "Nothing" [||])))).Length = 0)
+
+let private worldTests () =
+    let countries = World.countries ()
+    check "the countries of the world" (countries.Length = 177)
+    check "found by name" (countries |> Array.exists (fun r -> r.Name = "Germany") && countries |> Array.exists (fun r -> r.Name = "United States of America"))
+    check "all on the globe"
+        (countries |> Array.forall (fun r -> r.Polygons |> Array.forall (Array.forall (Array.forall (fun q -> abs q.Lon <= 180.01f && abs q.Lat <= 90.01f)))))
+    check "without Antarctica" ((World.inhabited ()).Length = 176)
+    let p = layout (Atlas.figure (Atlas.create "World" (World.inhabited ()) |> Atlas.values [ "Germany", 1.0 ]))
+    check "the world is a sound map" (sound p)
+    check "no outline of the world runs across the whole map"
+        (countries |> Array.forall (fun c ->
+            c.Polygons |> Array.forall (fun polygon ->
+                polygon |> Array.forall (fun ring ->
+                    ring |> Array.pairwise |> Array.forall (fun (a, b) -> abs (a.Lon - b.Lon) <= 180.0f || abs a.Lat >= 89.0f)))))
+    let sales = Table.make [ "country", Texts [| "Germany"; "France"; "Germany" |]; "sales", Floats [| 1.0; 2.0; 3.0 |] ]
+    check "the values of a table colour a map" (sales |> Result.bind (Tables.values "country" "sales") = Ok [| "Germany", 4.0; "France", 2.0 |])
+
 let private runAll () =
     failures <- 0
     count <- 0
@@ -301,6 +412,9 @@ let private runAll () =
     layerTests ()
     gridTests ()
     tableTests ()
+    geoTests ()
+    atlasTests ()
+    worldTests ()
 
 let run () : int =
     runAll ()

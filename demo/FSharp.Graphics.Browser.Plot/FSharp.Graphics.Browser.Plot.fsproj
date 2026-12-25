@@ -20,5 +20,6 @@
     <ProjectReference Include="../../src/FSharp.Graphics.Figures/FSharp.Graphics.Figures.fsproj" />
     <ProjectReference Include="../../src/FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
     <ProjectReference Include="../../src/FSharp.Graphics.Plot.Live/FSharp.Graphics.Plot.Live.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.World/FSharp.Graphics.World.fsproj" />
   </ItemGroup>
 </Project>

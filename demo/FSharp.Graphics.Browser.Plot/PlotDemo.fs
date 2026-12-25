@@ -265,6 +265,19 @@ let private scattered (name: string) (salt: int) (n: int) (mean: float) (spread:
             for _ in 1 .. 6 do sum <- sum + float (r.Next())
             mean + (sum - 3.0) * 1.41 * spread) }
 
+/// Read once: the outlines do not depend on the data.
+let private world = lazy (World.inhabited ())
+
+let private countries =
+    [| "United States of America"; "Canada"; "Mexico"; "Brazil"; "Argentina"; "United Kingdom"; "France"; "Germany"; "Spain"; "Italy"
+       "Poland"; "Sweden"; "South Africa"; "Nigeria"; "Egypt"; "India"; "China"; "Japan"; "Indonesia"; "Australia" |]
+
+let private cities =
+    [| "Berlin", Geo.at 13.40f 52.52f; "London", Geo.at -0.13f 51.51f; "New York", Geo.at -74.01f 40.71f; "Austin", Geo.at -97.74f 30.27f
+       "Singapore", Geo.at 103.82f 1.35f; "Tokyo", Geo.at 139.69f 35.68f |]
+
+let private lanes = [| 0, 1; 1, 2; 2, 3; 2, 4; 4, 5; 0, 4 |]
+
 let private figures : Tab[] =
     [| figureTab "network" "Network"
            "The calls between services as a graph: forces, layers, rings, a circle or arcs. Another layout is the same nodes on the move; colour is the community, size the page rank."
@@ -313,7 +326,19 @@ let private figures : Tab[] =
                Chart.create "Latency in ms"
                |> Chart.categories [ "control"; "A"; "B" ]
                |> Chart.addAll layers
-               |> Chart.figure) |]
+               |> Chart.figure)
+
+       figureTab "map" "Map"
+           "Countries filled by a value, cities sized by theirs and what goes between them, on three projections: point at a city and its routes light up."
+           [ "Equal Earth"; "Mercator"; "Flat" ]
+           [ uniform "market" 38 countries.Length 5.0 95.0; uniform "office" 39 cities.Length 5.0 40.0; uniform "traffic" 40 lanes.Length 2.0 30.0 ]
+           (fun v c ->
+               Atlas.create "Markets and offices" (world.Force())
+               |> Atlas.projection [| Projection.equalEarth; Projection.mercator; Projection.equirectangular |].[v]
+               |> Atlas.values (Array.zip countries c.[0])
+               |> Atlas.places (Array.mapi (fun i (name, at) -> { Name = name; At = at; Value = c.[1].[i] }) cities)
+               |> Atlas.flows (Array.mapi (fun i (a, b) -> { From = fst cities.[a]; To = fst cities.[b]; Value = c.[2].[i] }) lanes)
+               |> Atlas.figure) |]
 
 /// The charts, then the figures.
 let private all : Tab[] = Array.append tabs figures

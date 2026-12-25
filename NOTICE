@@ -7,3 +7,7 @@ Components that are not part of this work and keep their own licence:
   tools/fsharp         git submodule (patched F# compiler), MIT — see tools/fsharp/License.txt
   tools/fsharp-wasm/vendor/Fable, tools/fsharp-wasm/vendor/fsharp   the compiler's own submodules, MIT
 (lib/GlyphAura, tools/fsharp-wasm and tools/fsharp-wasmecto are Apache-2.0 from the revisions that carry that licence.)
+
+Data taken in:
+  src/FSharp.Graphics.World    the countries of world-atlas 2.0.2 (countries-110m.json), Copyright 2013-2019 Michael Bostock, ISC — see licenses/world-atlas.txt.
+                               The shapes are of Natural Earth (naturalearthdata.com), which is in the public domain.

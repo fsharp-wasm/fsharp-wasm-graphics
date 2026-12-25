@@ -76,6 +76,13 @@ module Tables =
                     found.[Array.IndexOf(groups, of'.[i])].Add v.[i]
                 groups, found |> Array.map (fun r -> r.ToArray())))
 
+    /// The sum of `value` for every `key`, as names and numbers: what colours the regions of a map.
+    let values (key: string) (value: string) (t: Table) : Result<(string * float)[], string> =
+        Table.groupBy [ key ] [ "~value", Reduce.Sum value ] t
+        |> Result.bind (fun g ->
+            column key g
+            |> Result.bind (fun k -> numbers "~value" g |> Result.map (fun v -> Array.zip (texts k) v)))
+
     /// Small multiples: a figure for every value of the column `by`, each made of the rows that have it, side by side.
     let facet (title: string) (perRow: int) (by: string) (figure: string -> Table -> Figure) (t: Table) : Result<Figure, string> =
         column by t

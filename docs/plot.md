@@ -114,7 +114,7 @@ host.Frame(nowMs, owed, 0.0f, fun _ _ -> chart.Scene.Peek)
 
 ## In the browser
 
-`demo/FSharp.Graphics.Browser.Plot` is the demo of fsharp-wasm-runtime (`demos/plot`): nine charts and five tabs of [figures](figures.md). The charts (revenue with a target line and an annotation, visitors as lines, areas and steps, two axes, bubbles,
+`demo/FSharp.Graphics.Browser.Plot` is the demo of fsharp-wasm-runtime (`demos/plot`): nine charts and six tabs of [figures](figures.md). The charts (revenue with a target line and an annotation, visitors as lines, areas and steps, two axes, bubbles,
 a donut with a legend, a radar, rings of utilisation, a cash flow as a waterfall, and a stream), a document with the data of each, a button that writes new data (and one that undoes it, with the
 inverse patch of the data graph), and a stream that appends a sample every 0.8 seconds. Every one of them is a `LivePlot`.
 
@@ -131,6 +131,8 @@ One thing a test cannot ask of the browser: a frame that repaints only a region 
 differently from one that does not (reproduced 2026-12-05 in a page of twenty lines, without any code of ours: a thin ribbon, 40 to 167 pixels, up to 41 of 255 in a channel). After a legend click
 and its undo, the picture is the one that was there except for 333 of 720 000 pixels on the edge of the line (195 after an undo of new data), none of them far from what it was; `?fullframes` draws
 every frame whole and the pictures are identical. The test judges "the same picture" by that tolerance (`drift`), not by a hash.
+
+On 2026-12-25 `tests/e2e/plot.mjs` (41 checks, the map among the tabs) passes with no failure; the median frame was 0.5 ms (95th percentile 0.9 ms).
 
 ## Figures
 

@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/FSharp.Graphics.Figures/FSharp.Graphics.Figures.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Graphics.World/FSharp.Graphics.World.fsproj" />
   </ItemGroup>
 </Project>

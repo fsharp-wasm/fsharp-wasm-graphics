@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- FSharp.Graphics.Figures — graphs (node-link layouts, matrix, chord, sankey), hierarchies (sunburst, icicle, treemap, circle packing), layered cartesian charts (statistics,
-       candles) and the binding of all of them to the tables of the data layer (FSharp.Wasm.Frame).  Every one is a `Figure` of FSharp.Graphics.Plot, so they move, are hovered,
+       candles), maps (GeoJSON and TopoJSON, projections, choropleth, places, flows) and the binding of all of them to the tables of the data layer (FSharp.Wasm.Frame).  Every one is a `Figure` of FSharp.Graphics.Plot, so they move, are hovered,
        selected, combined and exported the same way. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -9,8 +9,8 @@
     <Optimize>true</Optimize>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
-    <Description>Graphs (force, tree, radial, layered, arc, matrix, chord, sankey), hierarchies, statistical and financial charts over the tables of FSharp.Wasm.Frame: composable figures that animate, link and export alike. Runs under .NET and as WebAssembly GC.</Description>
-    <PackageTags>chart;graph;network;sankey;treemap;statistics;visualization</PackageTags>
+    <Description>Graphs (force, tree, radial, layered, arc, matrix, chord, sankey), hierarchies, statistical and financial charts and maps over the tables of FSharp.Wasm.Frame: composable figures that animate, link and export alike. Runs under .NET and as WebAssembly GC.</Description>
+    <PackageTags>chart;graph;network;sankey;treemap;map;geojson;statistics;visualization</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Kit.fs" />
@@ -20,10 +20,13 @@
     <Compile Include="Cartesian.fs" />
     <Compile Include="Grid.fs" />
     <Compile Include="Tables.fs" />
+    <Compile Include="Geo.fs" />
+    <Compile Include="Atlas.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Diagrams/FSharp.Graphics.Diagrams.fsproj" />
     <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Frame/FSharp.Wasm.Frame.fsproj" />
+    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Data/FSharp.Wasm.Data.fsproj" />
   </ItemGroup>
 </Project>
