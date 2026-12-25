@@ -4,7 +4,7 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
-- 2026-12-24: **`FSharp.Graphics.Host.Window`**: the native window of a desktop application (Silk.NET, GLFW, the Skia canvas in it) with the keyboard and the mouse made into the events of the scene graph and the toolkit under the names that `runtime/gfx.js` gives them in a browser (`KeyNames`: `ArrowDown`, ` `, `Ctrl+C`, `Undo`; text from the character callback of the platform). `Window.run title width height make` runs an `IDesktopApp`; the DesktopRunner is one now (43 checks of the names; the window itself is not tested: Skia's GL initialisation crashes under Xvfb with Mesa 25 in a container, the DesktopRunner included).
+- 2026-12-24: **`FSharp.Graphics.Host.Window`**: the native window of a desktop application (Silk.NET, GLFW, the Skia canvas in it) with the keyboard and the mouse made into the events of the scene graph and the toolkit under the names that `runtime/gfx.js` gives them in a browser (`KeyNames`: `ArrowDown`, ` `, `Ctrl+C`, `Undo`; text from the character callback of the platform). `Window.run title width height make` runs an `IDesktopApp`; the DesktopRunner is one now (43 checks of the names). The window runs under Xvfb with Mesa 25 (llvmpipe) and draws the scenes of the DesktopRunner: Skia asks for the EGL functions by name next to the GL ones, a GLX context (libglvnd) answers every name with a stub, and Skia read the stub's answer as a string and crashed (SIGSEGV in `gr_glinterface_assemble_gl_interface`); the names of EGL are refused (`tests/window/smoke.sh` opens the DesktopRunner under Xvfb and checks that it stays up and draws; it segfaults without the fix).
 
 
 ### Removed

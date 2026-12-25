@@ -161,9 +161,12 @@ module Window =
 
         window.add_Load(Action(fun () ->
             let native = window.GLContext
+            // Skia probes the EGL functions it can use next to GL (eglQueryString, eglGetCurrentDisplay: the extensions of EGL images) by asking for them by name.  A GLX context answers every name with
+            // a function, a stub when there is none (libglvnd, which Mesa and the drivers of the distributions use), and the stub's answer is not a string: Skia read it and crashed (SIGSEGV in
+            // gr_glinterface_assemble_gl_interface).  What the window needs of Skia is GL; the names of EGL are refused.
             let getProc = GRGlGetProcedureAddressDelegate(fun name ->
                 let mutable ptr = IntPtr.Zero
-                if native.TryGetProcAddress(name, &ptr) then ptr else IntPtr.Zero)
+                if not (name.StartsWith "egl") && native.TryGetProcAddress(name, &ptr) then ptr else IntPtr.Zero)
             gpu.Interface <- GRGlInterface.CreateOpenGl getProc
             if isNull gpu.Interface then eprintfn "Skia could not create a GL interface (no usable OpenGL context)."
             else gpu.Context <- GRContext.CreateGl gpu.Interface
