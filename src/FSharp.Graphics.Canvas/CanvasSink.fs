@@ -119,7 +119,7 @@ module CanvasSink =
             Gfx.restore ()
 
     /// One run per line: consecutive glyphs on the same baseline become one string drawn at the first glyph.
-    let private text (size: float32) (color: Color) (glyphs: GlyphPosition array) : unit =
+    let private text (weight: int) (size: float32) (color: Color) (glyphs: GlyphPosition array) : unit =
         let sb = StringBuilder()
         let mutable i = 0
         while i < glyphs.Length do
@@ -129,7 +129,7 @@ module CanvasSink =
             while j < glyphs.Length && glyphs.[j].Y = first.Y do
                 sb.Append(char glyphs.[j].GlyphId) |> ignore
                 j <- j + 1
-            Gfx.text (sb.ToString()) (float first.X) (float first.Y) (float size) 400 (int color.R) (int color.G) (int color.B) (int color.A)
+            Gfx.text (sb.ToString()) (float first.X) (float first.Y) (float size) weight (int color.R) (int color.G) (int color.B) (int color.A)
             i <- j
 
     /// Draw one command (the state commands included).
@@ -141,7 +141,7 @@ module CanvasSink =
         | DrawPath(s, p) -> fillGeometry s.Geometry p
         | DrawStroke(s, st) -> strokeGeometry s.Geometry st
         | DrawShadow(s, sh) -> shadow s.Geometry sh
-        | DrawTextBatch(_, size, glyphs, color) -> text size color glyphs
+        | DrawTextBatch(font, size, glyphs, color) -> text (CanvasFace.code font) size color glyphs
         | DrawImage(_, r, opacity) ->
             Gfx.solid 200 200 200 (int (255.0f * (min 1.0f (max 0.0f opacity))))
             Gfx.pathBegin ()
