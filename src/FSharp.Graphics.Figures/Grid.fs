@@ -7,25 +7,14 @@ open FSharp.Graphics.Primitives
 open FSharp.Graphics.Charts
 open FSharp.Graphics.Plot
 
-/// Values on a grid and across many measures: heatmap, calendar, parallel coordinates.  Magnitude is one hue, from the colour of the plot to the first colour of the palette.
+/// Values on a grid and across many measures: heatmap, calendar, parallel coordinates.  Colours are `Kit.ramp`: one hue for a magnitude, two for values on both sides of zero.
 module Grid =
-
-    let private extent (values: float seq) : float * float =
-        let mutable lo = Double.PositiveInfinity
-        let mutable hi = Double.NegativeInfinity
-        for v in values do
-            if Kit.finite v then
-                lo <- min lo v
-                hi <- max hi v
-        if lo > hi then (0.0, 0.0) else (lo, hi)
 
     let private share (lo: float, hi: float) (v: float) = if hi > lo then float32 ((v - lo) / (hi - lo)) else 1.0f
 
-    let private shade (th: Theme) (t: float32) : Color = Color.lerp th.Plot (Kit.colour th 0) (0.18f + 0.82f * t)
-
     /// A heatmap: a cell for every row and column, `values.[row].[column]`; a cell without a value stays empty.  Cells tie to their row and their column.
     let heatmap (title: string) (rows: string[]) (columns: string[]) (values: float[][]) : Figure =
-        let range = extent (values |> Seq.concat)
+        let range = Kit.extent (values |> Seq.concat)
         let says = "Heatmap of " + string rows.Length + " rows and " + string columns.Length + " columns, values from " + Fmt.value (fst range) + " to " + Fmt.value (snd range)
         Figure.make (fun view ->
             let th = view.Theme
@@ -41,7 +30,7 @@ module Grid =
                              if r < values.Length && c < values.[r].Length && Kit.finite values.[r].[c] then
                                  let v = values.[r].[c]
                                  let box = Rect.create (left + float32 c * w + 1.0f) (room.Y + float32 r * h + 1.0f) (max 0.5f (w - 2.0f)) (max 0.5f (h - 2.0f))
-                                 let fill = shade th (share range v)
+                                 let fill = Kit.ramp th range v
                                  yield { Kit.rect ("cell/" + rows.[r] + "/" + columns.[c]) box fill with
                                             Origin = [| box.X + box.W * 0.5f; box.Y + box.H * 0.5f; 0.0f; 0.0f |]; Ties = [| rows.[r]; columns.[c] |]
                                             Tip = Kit.tip (rows.[r] + " · " + columns.[c]) rows.[r] (Fmt.value v); Order = r + c }
@@ -69,7 +58,7 @@ module Grid =
     /// A calendar: a cell for every day, the weeks as columns, Monday at the top, one band a year.  `days` are counts of days since 1970-01-01.
     let calendar (title: string) (days: int[]) (values: float[]) : Figure =
         let n = min days.Length values.Length
-        let range = extent (Seq.truncate n values)
+        let range = Kit.extent (Seq.truncate n values)
         let dated =
             Array.init n (fun i ->
                 let y, m, d = Time.civil (int64 days.[i])
@@ -101,7 +90,7 @@ module Grid =
                                 else
                                     let r = Rect.create (room.X + margin + float32 (week day) * cell + 1.0f) (top + float32 (weekday day) * cell + 1.0f) (max 0.5f (cell - 2.0f)) (max 0.5f (cell - 2.0f))
                                     let date = string year + "-" + (if m < 10 then "0" else "") + string m + "-" + (if d < 10 then "0" else "") + string d
-                                    Some { Kit.rect ("day/" + date) r (shade th (share range v)) with
+                                    Some { Kit.rect ("day/" + date) r (Kit.ramp th range v) with
                                               Origin = [| r.X + r.W * 0.5f; r.Y + r.H * 0.5f; 0.0f; 0.0f |]; Ties = [| string year; months.[m - 1] + " " + string year; date |]
                                               Tip = Kit.tip date "value" (Fmt.value v); Order = week day })
                         let labels =
@@ -118,7 +107,7 @@ module Grid =
     /// Parallel coordinates: an axis for every measure, a line for every item through its values, `items.[i].[measure]`.  A line ties to its item and to its group; the groups are
     /// the legend.
     let parallel' (title: string) (measures: string[]) (names: string[]) (groups: string[]) (items: float[][]) : Figure =
-        let ranges = Array.init measures.Length (fun k -> extent (items |> Seq.choose (fun it -> if k < it.Length then Some it.[k] else None)))
+        let ranges = Array.init measures.Length (fun k -> Kit.extent (items |> Seq.choose (fun it -> if k < it.Length then Some it.[k] else None)))
         let kinds = groups |> Array.distinct
         let says = "Parallel coordinates of " + string items.Length + " items over " + String.Join(", ", measures)
         Figure.make (fun view ->

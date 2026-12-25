@@ -18,6 +18,25 @@ module Kit =
 
     let flat (points: Vec2[]) : float32[] = Array.init (points.Length * 2) (fun i -> if i % 2 = 0 then points.[i / 2].X else points.[i / 2].Y)
 
+    /// The lowest and the highest of the finite values; (0, 0) when there is none.
+    let extent (values: float seq) : float * float =
+        let mutable lo = Double.PositiveInfinity
+        let mutable hi = Double.NegativeInfinity
+        for v in values do
+            if finite v then
+                lo <- min lo v
+                hi <- max hi v
+        if lo > hi then (0.0, 0.0) else (lo, hi)
+
+    /// The colour of a value in a range: one hue from the colour of the plot to the first of the palette for a magnitude; where the range lies on both sides of zero, the colour of
+    /// a gain and of a loss, each the stronger the farther from zero.
+    let ramp (th: Theme) (lo: float, hi: float) (v: float) : Color =
+        let towards (hue: Color) (t: float32) = Color.lerp th.Plot hue (0.18f + 0.82f * t)
+        if lo < 0.0 && hi > 0.0 then
+            let t = float32 (abs v / max hi -lo)
+            towards (if v < 0.0 then th.Down else th.Up) t
+        else towards (colour th 0) (if hi > lo then float32 ((v - lo) / (hi - lo)) else 1.0f)
+
     let private at (p: Vec2) (n: int) : float32[] = flat (Array.create n p)
 
     let rect (key: string) (r: Rect) (fill: Color) : Mark = Mark.make key RectMark [| r.X; r.Y; r.W; r.H |] fill
