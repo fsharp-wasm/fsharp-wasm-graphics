@@ -26,6 +26,6 @@
     <ProjectReference Include="../FSharp.Graphics.Primitives/FSharp.Graphics.Primitives.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Render/FSharp.Graphics.Render.fsproj" />
-    <ProjectReference Include="../../lib/GlyphAura/src/GlyphAura/GlyphAura.fsproj" />
+    <PackageReference Include="GlyphAura" />
   </ItemGroup>
 </Project>

@@ -18,11 +18,10 @@
     <ProjectReference Include="../../src/FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
     <!-- the PNG encoder lives in the host (it used to be copied here) -->
     <ProjectReference Include="../../src/FSharp.Graphics.Host/FSharp.Graphics.Host.fsproj" />
-    <ProjectReference Include="../../lib/GlyphAura/src/GlyphAura/GlyphAura.fsproj" />
+    <PackageReference Include="GlyphAura" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Copy the bundled DejaVuSans font from GlyphAura's test data -->
-    <None Include="../../lib/GlyphAura/tests/GlyphAura.Tests/TestData/DejaVuSans.ttf"
-          CopyToOutputDirectory="PreserveNewest" Link="TestData/DejaVuSans.ttf" />
+    <!-- the font the golden masters were drawn with (DejaVu Sans, see NOTICE) -->
+    <None Include="TestData/DejaVuSans.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
