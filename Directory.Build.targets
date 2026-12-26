@@ -2,7 +2,7 @@
   <!-- The libraries of fsharp-wasm-core and GlyphAura that this repository builds on are packages, at one version: FwVersion, the release of the platform this repository is built with.  A project
        names a package and no version.  build/pack.sh packs with the version of the packages it makes (a package depends on the others of its release); to build against the latest state
        of a layer instead, see AGENTS.md (section 16): bash <fsharp-wasm-core>/tools/fw/latest.sh. -->
-  <PropertyGroup><FwVersion Condition="'$(FwVersion)' == ''">0.2.1-preview</FwVersion></PropertyGroup>
+  <PropertyGroup><FwVersion Condition="'$(FwVersion)' == ''">0.2.3-preview</FwVersion></PropertyGroup>
   <ItemGroup>
     <PackageReference Update="FSharp.Wasm.*;GlyphAura" Version="$(FwVersion)" />
   </ItemGroup>
