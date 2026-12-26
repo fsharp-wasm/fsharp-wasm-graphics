@@ -4,6 +4,7 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-26: **`FSharp.Graphics.Host.Skia` and `FSharp.Graphics.Host.Window` are packages**, so that a desktop application builds on released versions like everything else (first user: the accounting workbench). They bring SkiaSharp and Silk.NET; the application adds the native assets of SkiaSharp for its platforms.
 - 2026-12-26: **no submodules**: the base library (`FSharp.Wasm.Core`, `Icons`, `Graph`, `Interop`) and GlyphAura are packages at one version (`FwVersion` in `Directory.Build.targets`), the compiler is the .NET tool of `.config/dotnet-tools.json`, and `build/pack.sh` packs a release at the version of the platform it belongs to.  CI builds `pinned` (main) and `latest` (develop: the layers of their develop, `tools/fw/latest.sh` of fsharp-wasm-core).  Measured against the released 0.2.1-preview packages from an empty package cache: build 37 s, 17 test projects green, golden masters 18 of 18, the three browser demos compile (190 463, 370 537 and 385 733 bytes).
 
 - 2026-12-25: `build/pack.sh` packs every project of `src/` that says IsPackable instead of a list kept by hand (17 packages today).

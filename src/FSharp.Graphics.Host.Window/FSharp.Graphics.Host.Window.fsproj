@@ -8,6 +8,9 @@
     <AssemblyName>FSharp.Graphics.Host.Window</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);FS3370;FS3391</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>The native window of a desktop application (.NET only): Silk.NET and GLFW with a Skia canvas, keyboard and mouse as events of the scene graph. The application references the native assets of SkiaSharp for its platforms.</Description>
+    <PackageTags>desktop;window;skia;glfw</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="KeyNames.fs" />

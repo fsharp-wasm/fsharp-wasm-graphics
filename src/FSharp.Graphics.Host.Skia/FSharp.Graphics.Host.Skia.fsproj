@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- OPTIONAL accelerated backend. Nothing in src/ depends on this project; it can be deleted the
-       day a native FSharp.Graphics GPU backend replaces it. Native Skia binaries are referenced by
-       the app that hosts it (see demo/FSharp.Graphics.DesktopRunner). -->
+  <!-- OPTIONAL accelerated backend: of the libraries only the desktop window (Host.Window) builds on it; it can be replaced the day a
+       native FSharp.Graphics GPU backend exists. Native Skia binaries are referenced by the app that hosts it (see demo/FSharp.Graphics.DesktopRunner). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>FSharp.Graphics.Host.Skia</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>A Skia backend for the desktop hosts of FSharp.Graphics (.NET only). The application references the native assets of SkiaSharp for its platforms.</Description>
+    <PackageTags>skia;desktop;rendering</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="SkiaSink.fs" />

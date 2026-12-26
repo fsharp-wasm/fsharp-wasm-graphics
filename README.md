@@ -39,7 +39,8 @@ Model ──View──▶ Scene ──Resolve──▶ positioned Scene ──Em
 | `FSharp.Graphics.World` | the countries of the world for those maps (Natural Earth, 1:110m); data only, a project of its own |
 | `FSharp.Graphics.Icons` | the icons of `FSharp.Wasm.Icons` (Lucide, typed shapes on a 24 x 24 grid) on a canvas: SVG path data read and flattened (`PathData`), an icon as round-ended strokes of one colour (`IconScene.view`), [docs/icons.md](docs/icons.md). Takes the core library as a package. |
 | `FSharp.Graphics.Host` | fonts, the software rasterizer, a PNG encoder (all own code) |
-| `FSharp.Graphics.Host.Skia` | a Skia host (needs SkiaSharp; optional, not packed) |
+| `FSharp.Graphics.Host.Skia` | a Skia backend for the desktop (needs SkiaSharp; optional) |
+| `FSharp.Graphics.Host.Window` | the native window of a desktop application (Silk.NET, GLFW, a Skia canvas), keyboard and mouse as events of the scene graph; .NET only |
 
 `demo/` holds the demos, among them the scene gallery (`demo/FSharp.Graphics.Browser.Gallery`, the thirteen scenes of
 `FSharp.Graphics.Scenes`). `bash build/build-browser.sh` compiles it to WasmGC; it draws onto one canvas through

@@ -5,7 +5,7 @@
 #
 # It checks what a unit test cannot: that FSharp.Graphics.Icons restores with its dependencies (the other libraries of this repository and FSharp.Wasm.Icons of
 # fsharp-wasm-core, by the same version), that FSharp.Graphics.Charts.Live restores with FSharp.Wasm.Graph and runs a chart on a document, that the dlls load, and that
-# the sources are in the package where the compiler looks for them (fable/).  The packages of
+# the sources are in the package where the compiler looks for them (fable/); and that the desktop window restores with its third-party backend and loads.  The packages of
 # fsharp-wasm-core come from nuget.org once they are released; before that, name the folder of a feed (tools/fw/feed.sh of fsharp-wasm-core) that has them.  The packages
 # cache is the temporary folder's own, so a package of the same version from an earlier run cannot be what is tested.
 set -euo pipefail
@@ -26,6 +26,7 @@ cat > Smoke.fsproj <<XML
     <PackageReference Include="FSharp.Graphics.Icons" Version="$VERSION" />
     <PackageReference Include="FSharp.Graphics.Charts.Live" Version="$VERSION" />
     <PackageReference Include="FSharp.Graphics.Diagrams" Version="$VERSION" />
+    <PackageReference Include="FSharp.Graphics.Host.Window" Version="$VERSION" />
   </ItemGroup>
 </Project>
 XML
@@ -46,6 +47,8 @@ let layout =
     FSharp.Graphics.Diagrams.Layered.layout FSharp.Graphics.Diagrams.Direction.TopDown FSharp.Graphics.Diagrams.Spacing.standard
         [| { Id = 1; W = 60.0f; H = 30.0f }; { Id = 2; W = 60.0f; H = 30.0f } |] [| { From = 1; To = 2 } |]
 if layout.Routes.Length <> 1 then (eprintfn "the diagram has %d lines, not 1" layout.Routes.Length; exit 1)
+// the desktop window and its Skia backend come with the package, without a display
+for name in [ "FSharp.Graphics.Host.Window"; "FSharp.Graphics.Host.Skia" ] do System.Reflection.Assembly.Load(name).GetTypes() |> ignore
 FS
 dotnet run -c Release --nologo -v q
 for id in FSharp.Math FSharp.Graphics.Scene FSharp.Graphics.Icons FSharp.Graphics.Charts.Live FSharp.Graphics.Diagrams; do
