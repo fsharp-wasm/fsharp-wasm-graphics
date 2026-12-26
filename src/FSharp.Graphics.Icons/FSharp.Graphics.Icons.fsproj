@@ -23,6 +23,6 @@
     <ProjectReference Include="../FSharp.Graphics.Core/FSharp.Graphics.Core.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Primitives/FSharp.Graphics.Primitives.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Scene/FSharp.Graphics.Scene.fsproj" />
-    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Icons/FSharp.Wasm.Icons.fsproj" />
+    <PackageReference Include="FSharp.Wasm.Icons" />
   </ItemGroup>
 </Project>

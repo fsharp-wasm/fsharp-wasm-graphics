@@ -10,11 +10,12 @@
       <Description>Vectors, rectangles, 2D and 3D matrices, Bezier curves and colour: the geometry the scene graph computes with. Runs under .NET and as WebAssembly GC.</Description>
       <PackageTags>math;geometry;vectors</PackageTags>
 </PropertyGroup>
-  <!-- Compiled by fsharp-wasm (WasmGC) only.  FSharp.Math is the root of the dependency graph, so the portable collections of
-       FSharp.Wasm.Core (Dictionary, HashSet, Queue, Stack, Map, Set: F# sources, not BCL types) are compiled once, first, and
-       every project above sees them.  From a checkout only (FSHARP_WASM_CORE_DIR, see Directory.Build.props): a program that has the library by its package
-       gets the same sources from the props file of the package, which FSharp.Graphics.Primitives names as a dependency. -->
-  <Import Project="$(FSharpWasmCoreDir)/FSharp.Wasm.Core.props" Condition="'$(FABLE_COMPILER_WASMGC)' == 'True' and '$(FSHARP_WASM_CORE_DIR)' != ''" />
+  <!-- Compiled by fsharp-wasm (WasmGC): FSharp.Math is the root of the dependency graph, so the portable collections of FSharp.Wasm.Core (Dictionary, HashSet, Queue, Stack, Map, Set: F#
+       sources, not BCL types) are compiled once, first, and every project above sees them.  They come by the props file of the package, which is handed on (PrivateAssets) and brings no
+       dll (ExcludeAssets): under .NET the BCL's Dictionary is the one, and a second one would make `Dictionary(comparer)` ambiguous in every library above this one. -->
+  <ItemGroup>
+    <PackageReference Include="FSharp.Wasm.Core" PrivateAssets="none" ExcludeAssets="compile;runtime" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="Scalar.fs" />
     <Compile Include="Vec2.fs" />

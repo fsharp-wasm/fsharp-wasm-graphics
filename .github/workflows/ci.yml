@@ -7,16 +7,24 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # main and a pull request into main: the versions the repository names; everything else also against the latest layers (tools/fw/latest.sh)
+        fw: ${{ fromJSON(github.ref_name != 'main' && github.base_ref != 'main' && '["pinned","latest"]' || '["pinned"]') }}
     steps:
       - uses: actions/checkout@v6
-        with:
-          submodules: recursive
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
+      - name: The latest layers
+        if: matrix.fw == 'latest'
+        run: |
+          git clone -q --depth 1 --branch develop https://github.com/fsharp-wasm/fsharp-wasm-core "$RUNNER_TEMP/fw/fsharp-wasm-core"
+          bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" --fetch >> "$GITHUB_ENV"
       - name: Build
         run: dotnet build FSharp.Graphics.slnx -c Release
 
@@ -64,13 +72,14 @@ jobs:
       # The libraries as NuGet packages (dll, XML docs, and the sources for programs compiled by fsharp-wasm).  A preview version
       # from the run number; nothing is published — a release takes the packages from here.
       - name: Pack
-        run: bash build/pack.sh 0.1.0-ci.${{ github.run_number }}
+        run: bash build/pack.sh 0.1.0-ci.${{ github.run_number }} --pinned
 
       # contrast of the themes, the semantics of every widget, the size of the targets and the keyboard
       - name: Accessibility tests of the widgets
         run: dotnet run --project tests/FSharp.Graphics.WidgetTests/FSharp.Graphics.WidgetTests.fsproj -c Release
 
       - name: Upload packages
+        if: matrix.fw == 'pinned'
         uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
@@ -83,7 +92,7 @@ jobs:
         run: dotnet run --project tests/FSharp.Graphics.GoldenTests/FSharp.Graphics.GoldenTests.fsproj -c Release -- --compare --golden-dir golden/png --actual-dir .golden-actual
 
       - name: Upload actual images on failure
-        if: failure()
+        if: matrix.fw == 'pinned' && failure()
         uses: actions/upload-artifact@v7
         with:
           name: golden-failures

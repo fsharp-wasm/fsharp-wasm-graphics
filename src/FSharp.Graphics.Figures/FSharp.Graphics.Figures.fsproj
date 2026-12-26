@@ -26,7 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="../FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Diagrams/FSharp.Graphics.Diagrams.fsproj" />
-    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Frame/FSharp.Wasm.Frame.fsproj" />
-    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Data/FSharp.Wasm.Data.fsproj" />
+    <PackageReference Include="FSharp.Wasm.Frame" />
+    <PackageReference Include="FSharp.Wasm.Data" />
   </ItemGroup>
 </Project>

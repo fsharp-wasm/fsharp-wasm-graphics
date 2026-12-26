@@ -37,7 +37,7 @@ Model ──View──▶ Scene ──Resolve──▶ positioned Scene ──Em
 | `FSharp.Graphics.Plot.Live` | a Plot chart on the data graph of fsharp-wasm-core: the spec is a calc of the columns it reads, so an edit of the data (an append, a write, an undo, a patch from another place) makes the chart slide to the new data; a frame of the animation runs the scene only and a chart that has arrived costs nothing ([docs/plot.md](docs/plot.md)) |
 | `FSharp.Graphics.Figures` | graphs (force, tree, radial, layered, arc, circular, matrix, chord, sankey), hierarchies (sunburst, icicle, treemap, packed circles), layered statistical and financial charts, heatmap, calendar, parallel coordinates, maps (choropleth, places and flows over GeoJSON/TopoJSON), all as composable figures that share animation, hover, linked highlight, selection, legend and SVG export, over the tables of `FSharp.Wasm.Frame` ([docs/figures.md](docs/figures.md)) |
 | `FSharp.Graphics.World` | the countries of the world for those maps (Natural Earth, 1:110m); data only, a project of its own |
-| `FSharp.Graphics.Icons` | the icons of `FSharp.Wasm.Icons` (Lucide, typed shapes on a 24 x 24 grid) on a canvas: SVG path data read and flattened (`PathData`), an icon as round-ended strokes of one colour (`IconScene.view`), [docs/icons.md](docs/icons.md). Takes the core library as the submodule `lib/fsharp-wasm-core`. |
+| `FSharp.Graphics.Icons` | the icons of `FSharp.Wasm.Icons` (Lucide, typed shapes on a 24 x 24 grid) on a canvas: SVG path data read and flattened (`PathData`), an icon as round-ended strokes of one colour (`IconScene.view`), [docs/icons.md](docs/icons.md). Takes the core library as a package. |
 | `FSharp.Graphics.Host` | fonts, the software rasterizer, a PNG encoder (all own code) |
 | `FSharp.Graphics.Host.Skia` | a Skia host (needs SkiaSharp; optional, not packed) |
 
@@ -51,14 +51,17 @@ the same canvas host, is in [fsharp-wasm-ide](https://github.com/fsharp-wasm/fsh
 ## Build, test, pack
 
 ```bash
-git clone --recurse-submodules https://github.com/fsharp-wasm/fsharp-wasm-graphics.git
+git clone https://github.com/fsharp-wasm/fsharp-wasm-graphics.git      # no submodules: what this builds on is a package, at the version Directory.Build.targets names (FwVersion)
 dotnet build FSharp.Graphics.slnx -c Release
 dotnet run --project tests/FSharp.Math.Tests -c Release
 dotnet run --project tests/FSharp.Graphics.HostTests -c Release
 bash build/pack.sh            # → dist/nupkg/*.nupkg (the library projects; each also carries its sources for fsharp-wasm)
 ```
 
-Each library is a NuGet package of the same name (the dll, its XML documentation, and the sources under `fable/`). Not on nuget.org yet (checked 2026-11-27). A package builds
+To change this repository and a layer below it in one go (the base library, GlyphAura), build against the latest state of the layers instead of their release:
+`eval "$(bash ../fsharp-wasm-core/tools/fw/latest.sh --export)"`, then build and test as above (AGENTS.md of the compiler repository, section 16).  CI runs both ways on `develop`.
+
+Each library is a NuGet package of the same name (the dll, its XML documentation, and the sources under `fable/`). On nuget.org since 2026-12-25 (0.2.1-preview). A package builds
 on the packages of [fsharp-wasm-core](https://github.com/fsharp-wasm/fsharp-wasm-core) (`FSharp.Wasm.Icons` for `FSharp.Graphics.Icons`) by the same version, so a release is
 tagged there first. `bash build/smoke-pack.sh <version> <folder of core's packages>` restores the packages in a new project and runs it; `.github/workflows/release.yml` does
 that and the pack for a tag `vX.Y.Z` on `main`, pushes to nuget.org when the secret `NUGET_API_KEY` is set (and nuget.org has core at that version), and attaches the packages to a
