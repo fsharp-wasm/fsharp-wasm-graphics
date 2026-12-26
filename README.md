@@ -49,14 +49,17 @@ the same canvas host, is in [fsharp-wasm-ide](https://github.com/fsharp-wasm/fsh
 ## Build, test, pack
 
 ```bash
-git clone --recurse-submodules https://github.com/fsharp-wasm/fsharp-wasm-graphics.git
+git clone https://github.com/fsharp-wasm/fsharp-wasm-graphics.git      # no submodules: what this builds on is a package, at the version Directory.Build.targets names (FwVersion)
 dotnet build FSharp.Graphics.slnx -c Release
 dotnet run --project tests/FSharp.Math.Tests -c Release
 dotnet run --project tests/FSharp.Graphics.HostTests -c Release
 bash build/pack.sh            # → dist/nupkg/*.nupkg (the library projects; each also carries its sources for fsharp-wasm)
 ```
 
-Each library is a NuGet package of the same name (the dll, its XML documentation, and the sources under `fable/`). Not on nuget.org yet (checked 2026-11-27). A package builds
+To change this repository and a layer below it in one go (the base library, GlyphAura), build against the latest state of the layers instead of their release:
+`eval "$(bash ../fsharp-wasm-core/tools/fw/latest.sh --export)"`, then build and test as above (AGENTS.md of the compiler repository, section 16).  CI runs both ways on `develop`.
+
+Each library is a NuGet package of the same name (the dll, its XML documentation, and the sources under `fable/`). On nuget.org since 2026-12-25 (0.2.1-preview). A package builds
 on the packages of [fsharp-wasm-core](https://github.com/fsharp-wasm/fsharp-wasm-core) (`FSharp.Wasm.Icons` for `FSharp.Graphics.Icons`) by the same version, so a release is
 tagged there first. `bash build/smoke-pack.sh <version> <folder of core's packages>` restores the packages in a new project and runs it; `.github/workflows/release.yml` does
 that and the pack for a tag `vX.Y.Z` on `main`, pushes to nuget.org when the secret `NUGET_API_KEY` is set (and nuget.org has core at that version), and attaches the packages to a

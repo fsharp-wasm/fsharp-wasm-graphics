@@ -6,7 +6,7 @@
 # It checks what a unit test cannot: that FSharp.Graphics.Icons restores with its dependencies (the other libraries of this repository and FSharp.Wasm.Icons of
 # fsharp-wasm-core, by the same version), that FSharp.Graphics.Charts.Live restores with FSharp.Wasm.Graph and runs a chart on a document, that the dlls load, and that
 # the sources are in the package where the compiler looks for them (fable/).  The packages of
-# fsharp-wasm-core come from nuget.org once they are released; before that, name the folder `bash lib/fsharp-wasm-core/build/pack.sh <version>` made.  The packages
+# fsharp-wasm-core come from nuget.org once they are released; before that, name the folder of a feed (tools/fw/feed.sh of fsharp-wasm-core) that has them.  The packages
 # cache is the temporary folder's own, so a package of the same version from an earlier run cannot be what is tested.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
