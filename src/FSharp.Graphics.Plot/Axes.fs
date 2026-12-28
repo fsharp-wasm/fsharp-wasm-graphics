@@ -96,9 +96,10 @@ module Axes =
 
     let private hairline (x: float32) (y: float32) (w: float32) (h: float32) (c: Color) : Scene = Parts.box x y w h c
 
-    /// The width the names of horizontal bars get beside them: what the longest needs, within reason.  The margin and the labels both ask here.
+    /// The width the names of horizontal bars get beside them: what the longest needs, within reason.  The margin and the labels both ask here.  `textWidth` is the mean of
+    /// the letters, and a name of wide ones ("Numeracy") needs more: a label that is a little too narrow breaks and loses its end.
     let private categoryRoom (th: Theme) (cats: string[]) : float32 =
-        cats |> Array.fold (fun m c -> max m (min 160.0f (textWidth th c + 1.0f))) 0.0f
+        cats |> Array.fold (fun m c -> max m (min 160.0f (textWidth th c * 1.2f + 4.0f))) 0.0f
 
     /// The tick labels and grid lines of axis `a`: its place is `side`: 0 left, 1 right, 2 bottom, 3 top.
     let private tickAxis (th: Theme) (s: Space) (a: int) (side: int) (grid: bool) (format: (float -> float -> string) option) : Scene =

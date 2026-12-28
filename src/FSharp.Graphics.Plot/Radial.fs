@@ -79,9 +79,9 @@ module internal Radial =
                             let rr = r * float32 (t.Value / hi)
                             Group [ Parts.polygon (Poly.circle cx cy rr 1.0f) th.Grid
                                     Parts.text th th.TextPx th.Muted TextAlign.Left (cx + 4.0f) (cy - rr - th.TextPx * 1.5f) 80.0f t.Text ] ]
-        { Spec = spec; View = view; Plot = inner; Legend = legend
+        { Head = Describe.head spec; View = view; Plot = inner; Legend = legend
           Target = { Marks = marks.ToArray(); Domains = [| 0.0; maxV |] }
-          Chrome = chrome; Front = (fun _ -> Empty); Mode = 0 }
+          Chrome = chrome; Front = (fun _ -> Empty); Pick = Nearest }
 
     // ---- radar ----------------------------------------------------------------------------------------------------------------------------
 
@@ -128,9 +128,9 @@ module internal Radial =
                         let out = Vec2.create (cx + MathF.Cos a * (r + th.TextPx * 1.4f)) (cy + MathF.Sin a * (r + th.TextPx * 1.4f))
                         Group [ Parts.polygon (Geometry.ribbon [| Vec2.create cx cy; tip |] 1.0f) th.Grid
                                 Parts.text th th.TextPx th.Text TextAlign.Center (out.X - 50.0f) (out.Y - th.TextPx * 0.8f) 100.0f (Axes.fit th 100.0f (Cartesian.catName spec i)) ] ]
-        { Spec = spec; View = view; Plot = inner; Legend = legend
+        { Head = Describe.head spec; View = view; Plot = inner; Legend = legend
           Target = { Marks = marks.ToArray(); Domains = [| lo; hi |] }
-          Chrome = chrome; Front = (fun _ -> Empty); Mode = 0 }
+          Chrome = chrome; Front = (fun _ -> Empty); Pick = Nearest }
 
     // ---- gauge ----------------------------------------------------------------------------------------------------------------------------
 
@@ -169,6 +169,6 @@ module internal Radial =
             else
                 // rings: each ring's reading at the foot of its start, where nothing else is drawn
                 marks.Add(label ("gauge/" + s.Name + "/text") (cx + MathF.Cos start * (rIn + thick * 0.5f)) (cy + MathF.Sin start * (rIn + thick * 0.5f) + th.TextPx * 2.3f) (Fmt.value v) th.TextPx th.Text k))
-        { Spec = spec; View = view; Plot = inner; Legend = legend
+        { Head = Describe.head spec; View = view; Plot = inner; Legend = legend
           Target = { Marks = marks.ToArray(); Domains = [| lo; hi |] }
-          Chrome = (fun _ -> Empty); Front = (fun _ -> Empty); Mode = 0 }
+          Chrome = (fun _ -> Empty); Front = (fun _ -> Empty); Pick = Nearest }

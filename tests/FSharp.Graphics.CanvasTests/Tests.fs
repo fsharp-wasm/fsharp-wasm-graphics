@@ -265,11 +265,19 @@ let private surrogates () =
     let wrapped = engine.Layout("\uD83D\uDE00\uD83D\uDE00", style, 15.0f)
     check "and no line is broken inside it" (wrapped.Glyphs.[0].Y = wrapped.Glyphs.[1].Y && wrapped.Glyphs.[2].Y = wrapped.Glyphs.[3].Y && wrapped.Glyphs.[2].Y > wrapped.Glyphs.[0].Y)
 
+/// every character 10 wide
+let private spaces () =
+    let engine = CanvasTextEngine(fun _ _ _ -> 10.0) :> ITextEngine
+    let style = TextStyle.defaultStyle (FontId 0UL)
+    check "a typed space moves what stands behind the text" (engine.Layout("ab  ", style, 0.0f).Width = 40.0f && engine.Layout(" ", style, 0.0f).Width = 10.0f)
+    check "the space a wrap leaves behind hangs over the edge" (engine.Layout("ab cd", style, 25.0f).Width = 20.0f)
+
 [<EntryPoint>]
 let main _ =
     tests ()
     damageTests ()
     faces ()
     surrogates ()
+    spaces ()
     printfn "%d checks passed, %d failed" passed failures.Count
     failures.Count

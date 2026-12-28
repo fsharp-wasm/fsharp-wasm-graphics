@@ -142,6 +142,10 @@ let placementTests () =
     check "collect: an element in a clip region that hides it is not visible"
         (let hidden = Clip(Rect.create 0.0f 0.0f 10.0f 10.0f, Scene.translate 100.0f 100.0f (Button.view ui "b" (Button.make "Save" ignore)))
          not (SemanticTree.collect (resolved hidden)).[0].Visible)
+    check "collect: an element out of sight says where it is laid out"
+        (let hidden = Clip(Rect.create 0.0f 0.0f 10.0f 10.0f, Scene.translate 100.0f 100.0f (Button.view ui "b" (Button.make "Save" ignore)))
+         let n = (SemanticTree.collect (resolved hidden)).[0]
+         abs (n.Laid.Y - 100.0f) < 0.01f && n.Laid.H > 0.0f)
     check "collect: children follow their parent, siblings keep the scene's order"
         (let sc = Group [ Semantic(Semantics.create "list" Role.List "Items", Group [ Button.view ui "a" (Button.make "A" ignore); Button.view ui "b" (Button.make "B" ignore) ]) ]
          let n = SemanticTree.collect (resolved sc)

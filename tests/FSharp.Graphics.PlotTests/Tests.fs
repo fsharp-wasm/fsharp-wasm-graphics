@@ -78,6 +78,9 @@ let axesTests () =
     check "axes: a log axis puts decades at equal distances" (near 0.01f (Space.along lg 1 10.0 - Space.along lg 1 1.0) (Space.along lg 1 100.0 - Space.along lg 1 10.0))
     check "axes: a value that is not above zero is at the start of a log axis" (near 0.01f (Space.along lg 1 0.0) (Space.along lg 1 1.0))
     check "axes: a long label is cut with an ellipsis" ((Axes.fit theme 40.0f "A very long category").EndsWith "…" && Axes.fit theme 400.0f "short" = "short")
+    let lying = Plot.create |> Plot.categories [ "Numeracy" ] |> Plot.bars "A" [ 1.0 ] |> Plot.horizontal
+    let room = Axes.margins theme lying [| "Numeracy" |] false false [| 0.0; 1.0; 0.0; 1.0 |] [| LinearScale; LinearScale |]
+    check "axes: the name of a horizontal bar has room for wide letters" (room.[0] - 16.0f >= 8.0f * theme.TextPx * 0.68f)
 
 // ---- bars -------------------------------------------------------------------------------------------------------------------------
 

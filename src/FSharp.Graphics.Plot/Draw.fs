@@ -16,11 +16,11 @@ module internal Draw =
     let private polygon (pts: Vec2[]) (paint: Paint) (stroke: Stroke option) (shadow: Shadow option) : Scene =
         if pts.Length < 3 then Empty else Shape(Path(PolygonSdf pts, paint, stroke, shadow))
 
-    let private glow (spec: Spec) (c: Color) : Shadow option =
-        if spec.Style.Glow then Some(Shadow.simple 0.0f 0.0f 10.0f (Color.withAlpha 0.55f c)) else None
+    let private glow (style: Style) (c: Color) : Shadow option =
+        if style.Glow then Some(Shadow.simple 0.0f 0.0f 10.0f (Color.withAlpha 0.55f c)) else None
 
     /// One mark.  `emphasis` (0 to 1) dims it when something else is under the pointer.
-    let mark (th: Theme) (spec: Spec) (emphasis: float32) (m: Mark) : Scene =
+    let mark (th: Theme) (style: Style) (emphasis: float32) (m: Mark) : Scene =
         let g = m.Geo
         let a = m.Alpha * emphasis
         if a <= 0.004f then Empty
@@ -29,14 +29,14 @@ module internal Draw =
             match m.Kind with
             | RectMark when g.Length >= 4 && g.[2] > 0.0f && g.[3] > 0.0f ->
                 let r = Rect.create g.[0] g.[1] g.[2] g.[3]
-                let paint = if spec.Style.Gradient then Paint.linearV r [| { Offset = 0.0f; Color = faded a (lighter m.Fill) }; { Offset = 1.0f; Color = c } |] else Solid c
-                Shape(Shapes.roundedRect r (CornerRadius.all (min spec.Style.Corner (min g.[2] g.[3] * 0.5f))) paint)
+                let paint = if style.Gradient then Paint.linearV r [| { Offset = 0.0f; Color = faded a (lighter m.Fill) }; { Offset = 1.0f; Color = c } |] else Solid c
+                Shape(Shapes.roundedRect r (CornerRadius.all (min style.Corner (min g.[2] g.[3] * 0.5f))) paint)
             | ArcMark when g.Length >= 6 ->
                 polygon (Poly.arc g.[0] g.[1] g.[2] g.[3] g.[4] g.[5]) (Solid c) (Some(Stroke.solid th.Background 1.5f)) None
             | DotMark when g.Length >= 3 && g.[2] > 0.05f ->
-                Shape(Shapes.circleFull (Vec2.create g.[0] g.[1], g.[2], Solid c, Some(Stroke.solid (faded a th.Background) 1.5f), glow spec m.Fill))
+                Shape(Shapes.circleFull (Vec2.create g.[0] g.[1], g.[2], Solid c, Some(Stroke.solid (faded a th.Background) 1.5f), glow style m.Fill))
             | LineMark when g.Length >= 4 ->
-                polygon (Geometry.ribbon (Poly.points g 2) m.Size) (Solid c) None (glow spec m.Fill)
+                polygon (Geometry.ribbon (Poly.points g 2) m.Size) (Solid c) None (glow style m.Fill)
             | BandMark when g.Length >= 6 ->
                 let n = g.Length / 3
                 let top = Array.init n (fun i -> Vec2.create g.[3 * i] g.[3 * i + 1])
@@ -49,8 +49,9 @@ module internal Draw =
             | LabelMark when m.Text <> "" && g.Length >= 2 ->
                 let size = m.Size
                 let w = Axes.textWidthAt size m.Text + 16.0f
-                let style = { TextStyle.defaultStyle th.Font with SizePx = size; Color = c; Align = TextAlign.Center; Wrap = true }
-                Scene.Transform(Mat3x2.translation (g.[0] - w * 0.5f) (g.[1] - size * 0.8f), Scene.Clip(Rect.create 0.0f 0.0f w (size * 1.6f), Scene.Text(m.Text, style)))
+                let text = { TextStyle.defaultStyle th.Font with SizePx = size; Color = c; Align = m.Align; Wrap = true }
+                let left = match m.Align with TextAlign.Left -> g.[0] | TextAlign.Right -> g.[0] - w | _ -> g.[0] - w * 0.5f
+                Scene.Transform(Mat3x2.translation left (g.[1] - size * 0.8f), Scene.Clip(Rect.create 0.0f 0.0f w (size * 1.6f), Scene.Text(m.Text, text)))
             | _ -> Empty
 
     /// The card of a hover: a title and a row for each mark, kept inside the chart.

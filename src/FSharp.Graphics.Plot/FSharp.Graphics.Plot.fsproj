@@ -24,6 +24,8 @@
     <Compile Include="Hierarchy.fs" />
     <Compile Include="Draw.fs" />
     <Compile Include="Plot.fs" />
+    <Compile Include="Compose.fs" />
+    <Compile Include="Plotter.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />

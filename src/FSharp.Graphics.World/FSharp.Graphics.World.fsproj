@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FSharp.Graphics.World — the shapes of the countries for the maps of FSharp.Graphics.Figures.  Data only, a project of its own: it is a hundred kilobytes of a module. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>FSharp.Graphics.World</AssemblyName>
+    <Nullable>enable</Nullable>
+    <Optimize>true</Optimize>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <Description>The countries of the world (Natural Earth, 1:110m) for the maps of FSharp.Graphics.Figures.</Description>
+    <PackageTags>map;world;geography;visualization</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="World.fs" />
+    <!-- the licence of the data travels with the package -->
+    <None Include="../../licenses/world-atlas.txt" Pack="true" PackagePath="licenses/" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FSharp.Graphics.Figures/FSharp.Graphics.Figures.fsproj" />
+  </ItemGroup>
+</Project>

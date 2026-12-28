@@ -31,6 +31,18 @@ module Theme =
           Palette = [| hex 0x3B82F6; hex 0x22C55E; hex 0xF59E0B; hex 0xA78BFA; hex 0xEC4899; hex 0x06B6D4 |]
           Up = hex 0x22C55E; Down = hex 0xEF4444; Tip = hex 0x1E293B; TextPx = 12.0f }
 
+    /// Eight series colours in an order that stays apart for the common forms of colour blindness, on the dark surface (checked with a validator of lightness, chroma, separation
+    /// between neighbours and contrast, 2026-12-25).
+    let vivid (font: FontId) : Theme =
+        { dark font with Palette = [| hex 0x338CED; hex 0xE76624; hex 0x00A888; hex 0xD28E05; hex 0xE24D8B; hex 0x0AAC23; hex 0x9887EF; hex 0xEB6263 |] }
+
+    /// The same eight hues stepped for a white page (reports, mail, print).  Four of them are below 3:1 against white: keep labels or a table with such a chart.
+    let light (font: FontId) : Theme =
+        { Font = font; Background = hex 0xFFFFFF; Plot = hex 0xFFFFFF; Grid = hex 0xE7E7E7; Axis = hex 0xBDBDBD
+          Text = hex 0x191919; Muted = hex 0x666666
+          Palette = [| hex 0x257DE0; hex 0xF47230; hex 0x00B894; hex 0xF2A600; hex 0xEE7FAC; hex 0x008A17; hex 0x6A4CE2; hex 0xEC4647 |]
+          Up = hex 0x0AAC23; Down = hex 0xDC3C3D; Tip = hex 0xFFFFFF; TextPx = 12.0f }
+
 /// The drawing of one chart: the plot rectangle inside the margins, and the scales that map data to it.
 type Frame = { Size: Vec2; Plot: Rect; X: Linear; Y: Linear }
 

@@ -100,9 +100,9 @@ module Hierarchy =
                             let ink = Radial.ink th fill
                             marks.Add { Mark.make ("tm/" + s.Name + "/" + name + "/label") LabelMark [| cx; cy - th.TextPx * 0.5f |] ink with Size = th.TextPx; Text = text; Order = g * 4 + i; Origin = [| cx; cy |] }
                             marks.Add { Mark.make ("tm/" + s.Name + "/" + name + "/value") LabelMark [| cx; cy + th.TextPx * 0.95f |] (Color.withAlpha 0.8f ink) with Size = th.TextPx * 0.9f; Text = Fmt.value v; Order = g * 4 + i; Origin = [| cx; cy |] })
-        { Spec = spec; View = view; Plot = inner; Legend = legend
+        { Head = Describe.head spec; View = view; Plot = inner; Legend = legend
           Target = { Marks = marks.ToArray(); Domains = [||] }
-          Chrome = (fun _ -> Empty); Front = (fun _ -> Empty); Mode = 0 }
+          Chrome = (fun _ -> Empty); Front = (fun _ -> Empty); Pick = Nearest }
 
     // ---- funnel ---------------------------------------------------------------------------------------------------------------------------
 
@@ -135,6 +135,6 @@ module Hierarchy =
             marks.Add { Mark.make ("funnel/" + name i) PolyMark geo color with Origin = origin; Order = k; Tip = tip }
             let text = name i + "  " + Fmt.value v
             marks.Add { Mark.make ("funnel/" + name i + "/label") LabelMark [| cx; (y0 + y1) * 0.5f |] (Radial.ink th color) with Size = th.TextPx; Text = Axes.fit th (wBot * 2.0f - 8.0f) text; Order = k; Origin = [| cx; (y0 + y1) * 0.5f |] })
-        { Spec = spec; View = view; Plot = inner; Legend = legend
+        { Head = Describe.head spec; View = view; Plot = inner; Legend = legend
           Target = { Marks = marks.ToArray(); Domains = [||] }
-          Chrome = (fun _ -> Empty); Front = (fun _ -> Empty); Mode = 0 }
+          Chrome = (fun _ -> Empty); Front = (fun _ -> Empty); Pick = Nearest }

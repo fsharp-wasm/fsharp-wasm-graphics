@@ -9,6 +9,8 @@ type SemanticNode =
       Parent: int
       /// Where it is drawn, in window units (every transform applied), cut by the clip regions around it.
       Bounds: Rect
+      /// Where it is laid out, in window units, whether a clip region lets it be seen or not: what a scroll region moves to bring it into view.
+      Laid: Rect
       /// False when nothing of it is drawn (scrolled out of its clip region, no content): not exposed to the platform.
       Visible: bool }
 
@@ -17,7 +19,7 @@ module SemanticTree =
 
     // A node before the siblings are put in their final order.
     [<Struct>]
-    type private Raw = { RInfo: Semantics; RParent: int; RBounds: Rect; RVisible: bool }
+    type private Raw = { RInfo: Semantics; RParent: int; RBounds: Rect; RLaid: Rect; RVisible: bool }
 
     let private hasArea (r: Rect) = r.W > 0.0f && r.H > 0.0f
 
@@ -41,7 +43,7 @@ module SemanticTree =
                     | Some b -> Mat3x2.transformRect world b
                     | None -> Rect.zero
                 let placed = match clip with ValueSome k -> Rect.intersect k own | ValueNone -> own
-                raws.Add { RInfo = info; RParent = parent; RBounds = placed; RVisible = hasArea placed }
+                raws.Add { RInfo = info; RParent = parent; RBounds = placed; RLaid = own; RVisible = hasArea placed }
                 go c world clip (raws.Count - 1)
             | Padding(_, c) | Opacity(_, c) | Reactive(_, c) | Cursor(_, c) | Animated(_, c) | Blur(_, c)
             | ColorFilter(_, c) | BlendMode(_, c) | Mask(_, c) -> go c world clip parent
@@ -57,7 +59,7 @@ module SemanticTree =
         let rec emit (oldIdx: int) (newParent: int) : unit =
             let r = raws.[oldIdx]
             let me = result.Count
-            result.Add { Info = r.RInfo; Parent = newParent; Bounds = r.RBounds; Visible = r.RVisible }
+            result.Add { Info = r.RInfo; Parent = newParent; Bounds = r.RBounds; Laid = r.RLaid; Visible = r.RVisible }
             let kids = children.[oldIdx] |> Seq.toList |> List.sortBy (fun k -> raws.[k].RInfo.Order * 1000000 + k)
             for k in kids do emit k me
         let tops = children.[n] |> Seq.toList |> List.sortBy (fun k -> raws.[k].RInfo.Order * 1000000 + k)
@@ -74,7 +76,7 @@ module SemanticTree =
             | Group cs | Stack(_, cs) -> for c in cs do go c parent
             | Semantic(info, _) when info.Role = Role.None -> ()
             | Semantic(info, c) ->
-                raws.Add { RInfo = info; RParent = parent; RBounds = Rect.zero; RVisible = true }
+                raws.Add { RInfo = info; RParent = parent; RBounds = Rect.zero; RLaid = Rect.zero; RVisible = true }
                 go c (raws.Count - 1)
             | Padding(_, c) | Clip(_, c) | Transform(_, c) | Opacity(_, c) | Reactive(_, c) | Cursor(_, c) | Animated(_, c)
             | Blur(_, c) | ColorFilter(_, c) | BlendMode(_, c) | Mask(_, c) -> go c parent

@@ -84,13 +84,13 @@ type CanvasTextEngine(measure: string -> float -> int -> float) =
                 x <- x + adv.[i]
                 i <- i + 1
         let lines = starts.Count
-        // line extents (trailing spaces do not count) and glyph positions
+        // line extents (the spaces a wrap leaves behind hang over the edge; those at the end of the paragraph count, or a caret would not move past a typed space) and glyph positions
         let lineW = Array.zeroCreate<float32> lines
         for l in 0 .. lines - 1 do
             let a = starts.[l]
             let b = if l + 1 < lines then starts.[l + 1] else n
             let mutable e = b
-            while e > a && text.[e - 1] = ' ' do e <- e - 1
+            while l + 1 < lines && e > a && text.[e - 1] = ' ' do e <- e - 1
             let mutable w = 0.0f
             for k in a .. e - 1 do w <- w + adv.[k]
             lineW.[l] <- w

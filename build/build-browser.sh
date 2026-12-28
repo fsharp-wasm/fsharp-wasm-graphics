@@ -33,7 +33,7 @@ dotnet tool restore > /dev/null
 for host in "${HOSTS[@]}"; do
   PROJECT="$ROOT/demo/${host%%:*}"
   MODULE="${host##*:}"
-  dotnet build "$PROJECT" -c Release --nologo -v q > /dev/null   # the compiler wants the reference assemblies of the project references on disk
+  dotnet build "$PROJECT" -c Release --nologo -v q   # the compiler wants the reference assemblies of the project references on disk
   ${FW_WASM:-dotnet fsharp-wasm} "$PROJECT" --outDir "$OUT" --noCache
   wasm-tools validate "$OUT/$MODULE.wasm" --features all
   echo "built: $OUT/$MODULE.wasm ($(wc -c < "$OUT/$MODULE.wasm") bytes)"

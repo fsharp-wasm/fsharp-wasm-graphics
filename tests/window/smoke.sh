@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="${OUT:-$(mktemp -d)}"
-dotnet build "$ROOT/demo/FSharp.Graphics.DesktopRunner" -c Release --nologo -v q >/dev/null
+dotnet build "$ROOT/demo/FSharp.Graphics.DesktopRunner" -c Release --nologo -v q
 export DISPLAY=:95
 Xvfb :95 -screen 0 1280x800x24 +extension GLX +render -noreset >/dev/null 2>&1 &
 XPID=$!

@@ -7,3 +7,7 @@ Components that are not part of this work and keep their own licence:
 
 tests/FSharp.Graphics.GoldenTests/TestData/DejaVuSans.ttf   DejaVu Fonts (Bitstream Vera and Arev licences, free for use, copying and redistribution with the font's notice); the font the
   golden masters were drawn with, the same file as fsharp-glyph-aura's test data.
+
+Data taken in:
+  src/FSharp.Graphics.World    the countries of world-atlas 2.0.2 (countries-110m.json), Copyright 2013-2019 Michael Bostock, ISC — see licenses/world-atlas.txt.
+                               The shapes are of Natural Earth (naturalearthdata.com), which is in the public domain.

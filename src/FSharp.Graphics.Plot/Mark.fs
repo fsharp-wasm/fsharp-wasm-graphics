@@ -3,6 +3,7 @@ namespace FSharp.Graphics.Plot
 open System
 open System.Collections.Generic
 open FSharp.Math
+open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 
 /// What a mark is drawn as; its numbers are in `Geo`:
@@ -12,7 +13,7 @@ open FSharp.Graphics.Scene
 ///   LineMark  x0, y0, x1, y1, ...
 ///   BandMark  x0, top0, bottom0, x1, top1, bottom1, ...   (the area between two lines)
 ///   PolyMark  x0, y0, x1, y1, ...   (a closed polygon)
-///   LabelMark x, y   (the text is in `Text`, centred on the point)
+///   LabelMark x, y   (the text is in `Text`, centred on the point or beside it: `Align`)
 type MarkKind =
     | RectMark
     | ArcMark
@@ -42,13 +43,18 @@ type Mark =
       /// Marks with the same cluster (the same category, the same x) are shown together on one card; -1: none.
       Cluster: int
       Text: string
-      Tip: Tip }
+      /// Where a label's point is in its text: its middle, or its left or right end.
+      Align: TextAlign
+      Tip: Tip
+      /// What the mark is about, as names of the data (a node, both ends of a link, a region): marks that share one light up together, within a chart and across the charts of a
+      /// grid, and a selection is a set of them.  Empty: the mark stands for itself.
+      Ties: string[] }
 
 module Mark =
     let noTip : Tip = { Title = ""; Name = ""; Value = "" }
 
     let make (key: string) (kind: MarkKind) (geo: float32[]) (fill: Color) : Mark =
-        { Key = key; Kind = kind; Geo = geo; Origin = [||]; Fill = fill; Size = 1.0f; Alpha = 1.0f; Order = 0; Cluster = -1; Text = ""; Tip = noTip }
+        { Key = key; Kind = kind; Geo = geo; Origin = [||]; Fill = fill; Size = 1.0f; Alpha = 1.0f; Order = 0; Cluster = -1; Text = ""; Align = TextAlign.Center; Tip = noTip; Ties = [||] }
 
     /// How many numbers make a point of the geometry (the unit a polyline is resampled in).
     let stride (k: MarkKind) : int =
@@ -56,6 +62,18 @@ module Mark =
         | LineMark | PolyMark -> 2
         | BandMark -> 3
         | _ -> 0
+
+    /// The geometry moved by (dx, dy): only its positions move, never a size or an angle.
+    let private shift (k: MarkKind) (dx: float32) (dy: float32) (g: float32[]) : float32[] =
+        let at (i: int) (v: float32) =
+            match k with
+            | RectMark | ArcMark | DotMark | LabelMark -> if i = 0 then v + dx elif i = 1 then v + dy else v
+            | LineMark | PolyMark -> if i % 2 = 0 then v + dx else v + dy
+            | BandMark -> if i % 3 = 0 then v + dx else v + dy
+        Array.mapi at g
+
+    let translate (dx: float32) (dy: float32) (m: Mark) : Mark =
+        { m with Geo = shift m.Kind dx dy m.Geo; Origin = shift m.Kind dx dy m.Origin }
 
     /// Where the card of a mark is anchored.
     let anchor (m: Mark) : Vec2 =

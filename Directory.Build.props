@@ -1,6 +1,6 @@
 <Project>
-  <!-- Packages: the library projects of src/ opt in with <IsPackable>true</IsPackable>; demos, tests and hosts that bring a
-       third-party backend do not.  `bash build/pack.sh` packs them. -->
+  <!-- Packages: the library projects of src/ opt in with <IsPackable>true</IsPackable>, the desktop hosts with their third-party backend among them (an application
+       on the desktop builds on them); demos and tests do not.  `bash build/pack.sh` packs them. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <Version Condition="'$(Version)' == ''">0.1.0-preview</Version>
