@@ -1,4 +1,4 @@
-/// The tests of FSharp.Graphics.Plot.Live: a chart whose spec reads the columns of a document, and what an edit, a frame of the animation, the pointer and the legend do to it.
+/// The tests of PlotLive: a chart whose spec reads the columns of a document, and what an edit, a frame of the animation, the pointer and the legend do to it.
 module FSharp.Graphics.PlotLiveTests.Tests
 
 open System

@@ -76,7 +76,7 @@ only a program with a world map carries. Its outline is one string literal longe
 - Maps have no tiles, no zoom or pan, and no great circles: a flow is an arc on the flat map and takes the long way where the short one crosses the 180th meridian.
 - Flows of a sankey that close a cycle are left out (the description says how many).
 - The text widths are estimates (the scene has no font metrics), so a label is placed with some room to spare. The placement does not look at the links of a graph: a name can stand on a line.
-- In the browser the figures are the last six tabs of the Plot demo ([plot.md](plot.md)); no application of the platform draws one yet (2026-12-25); a dashboard of an application is the first consumer it needs.
+- In the browser the figures are the last six tabs of the Plot demo ([plot.md](plot.md)).  The first application that draws them is fsharp-wasm-accounting: money flow, accounts treemap and places map (2026-12-29).
 
 ## Tests
 

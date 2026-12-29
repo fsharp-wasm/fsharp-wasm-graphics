@@ -88,7 +88,7 @@ beside their ring.
 
 ## On the data graph
 
-Plot does not know the data graph of fsharp-wasm-core. `FSharp.Graphics.Plot.Live` binds a chart to it the way `FSharp.Graphics.Charts.Live` binds the science charts:
+Plot does not know the data graph of fsharp-wasm-core. `PlotLive`, in the package `FSharp.Graphics.Charts.Live`, binds a chart to it the way `Live` of the same package binds the science charts:
 
 ```fsharp
 open FSharp.Graphics.Plot.Live
@@ -136,7 +136,7 @@ On 2026-12-25 `tests/e2e/plot.mjs` (41 checks, the map among the tabs) passes wi
 
 ## Figures
 
-A chart of a `Spec` is one of many things that lay themselves out as marks. A `Figure` is `{ Layout: View -> Plan }`; `Plot.Live`, the `Plotter`, the hover card, the legend, the selection,
+A chart of a `Spec` is one of many things that lay themselves out as marks. A `Figure` is `{ Layout: View -> Plan }`; `PlotLive`, the `Plotter`, the hover card, the legend, the selection,
 `Figure.grid` and the SVG export work on any of them. The graphs, hierarchies and statistical charts built on this are in [figures.md](figures.md).
 
 ## What it does not do

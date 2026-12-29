@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- FSharp.Graphics.Charts.Live: charts on the data graph.  A column of a document (FSharp.Wasm.Graph) is the data of a chart: the pyramid, the histogram and the scene are calcs of the
-       engine, so a patch that appends samples costs the new samples and the pixels of the chart, a pan or a zoom costs the scene only, and an undo or a patch from another place moves the
-       chart the same way.  Nothing here draws or counts: that is FSharp.Graphics.Charts, which does not know the graph. -->
+  <!-- FSharp.Graphics.Charts.Live: the charts on the data graph, one package for every chart library.  A column of a document (FSharp.Wasm.Graph) is the data of a chart, and the pyramid,
+       the histogram, the spec and the scene are calcs of the engine, so a patch that appends samples costs the new samples and the pixels of the chart, a pan or a zoom costs the scene only, and
+       an undo or a patch from another place moves the chart the same way.  Live.fs binds the engine of FSharp.Graphics.Charts and draws the graph of a document as a diagram; PlotLive.fs
+       binds a `Spec` of FSharp.Graphics.Plot, or any `Figure`, and animates the change.  Nothing here draws or counts, and no library below knows the graph. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>FSharp.Graphics.Charts.Live</RootNamespace>
@@ -10,15 +11,17 @@
     <Optimize>true</Optimize>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>true</IsPackable>
-    <Description>Charts on an incremental data graph: columns of a document as pyramids, histograms and scenes that are calcs, so an appended sample costs the sample and a pan costs the pixels. Runs under .NET and as WebAssembly GC.</Description>
-    <PackageTags>charts;visualization;incremental;reactive</PackageTags>
+    <Description>Charts on an incremental data graph: columns of a document as pyramids, histograms, Plot specs and figures that are calcs, so an appended sample costs the sample, an edit animates the chart and a pan costs the pixels. Runs under .NET and as WebAssembly GC.</Description>
+    <PackageTags>charts;visualization;animation;incremental;reactive</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Live.fs" />
+    <Compile Include="PlotLive.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Graphics.Charts/FSharp.Graphics.Charts.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Diagrams/FSharp.Graphics.Diagrams.fsproj" />
+    <ProjectReference Include="../FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
     <PackageReference Include="FSharp.Wasm.Graph" />
   </ItemGroup>
 </Project>
