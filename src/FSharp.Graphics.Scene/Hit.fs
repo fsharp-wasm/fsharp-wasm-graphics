@@ -139,7 +139,10 @@ module Hit =
             // The handlers of THIS frame under the pointer, not the ones that were there when the pointer last moved: those closed over the state of that frame (the focus, a
             // text), and a key pressed since would act on it.
             | Scroll _ | KeyDown _ | KeyUp _ | TextInput _ ->
-                bubble (pick scene (match pointer with ValueSome p -> p | ValueNone -> Vec2.Zero)) evt
+                let there = pick scene (match pointer with ValueSome p -> p | ValueNone -> Vec2.Zero)
+                // the keyboard is not the pointer's: where nothing is under it any more (a window made smaller, a device turned) keys and text go to the root; the wheel does not
+                let targets = match evt with Scroll _ -> there | _ when there.Length = 0 -> pick scene Vec2.Zero | _ -> there
+                bubble targets evt
             // the pointer left the scene (the host says so, as the pointer leaves the canvas): what was under it is left, and nothing is under it until it moves in again
             | PointerLeave p ->
                 for t in hover do send t (PointerLeave p) |> ignore

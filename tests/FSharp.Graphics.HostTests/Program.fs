@@ -200,7 +200,9 @@ let hitTests () =
     check "a key before any pointer has moved goes to the root of the scene, at its origin" ((Hit.Dispatcher()).Handle(frameOf 4, KeyDown "A"))
     seen.Clear()
     d2.Handle(frameOf 5, PointerMove(v 500.0f 500.0f)) |> ignore
-    check "a key with the pointer outside every handler reaches nothing" (not (d2.Handle(frameOf 6, KeyDown "A")) && seen.Count = 0)
+    check "the wheel with the pointer outside every handler reaches nothing" (not (d2.Handle(frameOf 6, Scroll(v 0.0f 5.0f))) && seen.Count = 0)
+    // a window made smaller or a device turned leaves the pointer where nothing is any more: the keyboard is not the pointer's
+    check "a key with the pointer outside every handler goes to the root of the scene" (d2.Handle(frameOf 7, KeyDown "A") && List.ofSeq seen = [ 7 ])
 
     // ── cursors: a region of its own, taking no event; the innermost wins; a hand that grabs has closed while it is pressed ──
     let cursorHits = ResizeArray<string>()
