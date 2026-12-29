@@ -4,6 +4,7 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-29: **the keyboard no longer dies when the pointer is over nothing** (`Hit.Dispatcher`): after a window was made smaller or a device turned, keys and text reached no handler until the pointer moved; they go to the root of the scene now. The wheel stays with the pointer.
 - 2026-12-28: `SemanticNode.Laid`: where an element is laid out, also when a clip region hides it; the toolkit scrolls the keyboard focus into view with it.
 - 2026-12-28: `Plot`: the name of a horizontal bar gets room for wide letters ("Numeracy" lost its last one).
 - 2026-12-28: `CanvasTextEngine`: the spaces at the end of a paragraph count in its width; a text field's caret did not move when a space was typed. The spaces a wrap leaves behind still hang over the edge.
