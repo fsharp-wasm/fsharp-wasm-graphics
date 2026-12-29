@@ -185,7 +185,7 @@ module Paper =
                 | GEllipse(c, rx, ry) -> shape at (ellipse c rx ry) fill stroke
                 | GLine(a, b, thickness) -> outline at [ Move a; Line b ] ValueNone (flat fill |> ValueOption.map (fun c -> c, thickness))
                 | GOpaque b -> shape at (rectangle b (CornerRadius.all 0.0f)) fill stroke
-        // a text in a box of `width` (0: none), aligned in it as on the screen; placed by its middle, so that one that is turned stays where it is
+        // a text in a box of `width` (0: none), aligned in it as on the screen; a run is where its baseline starts, and turns about that point
         let label (at: At) (s: string) (style: TextStyle) (width: float32) : unit =
             match ink ground at.Alpha style.Color with
             | ValueSome colour when s <> "" ->
@@ -199,12 +199,13 @@ module Paper =
                     | TextAlign.Center when width > 0.0f -> (width - local) * 0.5f
                     | TextAlign.Right when width > 0.0f -> width - local
                     | _ -> 0.0f
-                let middle = Mat3x2.transformPoint at.To (Vec2.create (start + local * 0.5f) (style.SizePx * 0.6f))
-                if at.Seen |> Option.forall (fun r -> inside r middle) then
+                if at.Seen |> Option.forall (fun r -> inside r (Mat3x2.transformPoint at.To (Vec2.create (start + local * 0.5f) (style.SizePx * 0.6f)))) then
+                    let from = Mat3x2.transformPoint at.To (Vec2.create start (style.SizePx * 0.95f))
+                    let along = Mat3x2.transformVector at.To (Vec2.create 1.0f 0.0f)
                     out.Add(
                         Flow.Box.Run
-                            { X = float (middle.X - wide * 0.5f); Y = float (middle.Y - size * 0.6f); H = float (size * 1.2f); Text = s; Face = face; Size = float size; Ink = colour
-                              Strike = false; Link = ""; From = { At = []; Offset = 0; Line = -1; Col = 0 } })
+                            { X = float from.X; Y = float (from.Y - size * 0.95f); H = float (size * 1.2f); Angle = float (MathF.Atan2(along.Y, along.X)); Text = s; Face = face; Size = float size
+                              Ink = colour; Strike = false; Link = ""; From = { At = []; Offset = 0; Line = -1; Col = 0 } })
             | _ -> ()
         let rec node (at: At) (s: Scene) : unit =
             let moved (m: Mat3x2) = { at with To = Mat3x2.multiply m at.To }

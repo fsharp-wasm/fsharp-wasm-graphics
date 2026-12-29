@@ -177,9 +177,8 @@ bars of a waterfall that show a total (non-zero).  `percent` shows a fraction as
 let bytes = PdfWrite.renderDrawn (ChartElement.draw PdfWrite.advances (Theme.light font) data) title Flow.Setting.a4 pictures document
 ```
 
-The first argument of `draw` is the widths of the paper's fonts, which align its text.  `Paper.boxes` does the same for any scene.  Paper has no alpha, so a translucent colour is mixed with the
-ground and a gradient with itself; images are left out; a clip cuts shapes, and a text whose middle it hides is left out.  Turned text (the title of a value axis) stands level until
-`Flow.Run` has an angle (fsharp-wasm-core#41), and `PdfWrite.advances` is not public yet (the same issue).
+The first argument of `draw` is the widths of the paper's fonts, which align its text.  `Paper.boxes` does the same for any scene.  Turned text (the title of a value axis) is turned on paper too.
+Paper has no alpha, so a translucent colour is mixed with the ground and a gradient with itself; images are left out; a clip cuts shapes, and a text whose middle it hides is left out.
 
 ## Tests
 

@@ -334,6 +334,11 @@ let private paperTests () =
         (match shapes poly with
          | [| segments, _ |] -> segments.Length = 5 && segments.[4] = Flow.Close && (segments |> Array.filter (fun s -> s = Flow.Close)).Length = 1
          | _ -> false)
+    let upright = Paper.boxes halves Color.White 1.0f (Scene.Transform(FSharp.Math.Mat3x2.rotation (-System.MathF.PI * 0.5f), Scene.Transform(FSharp.Math.Mat3x2.translation -50.0f 0.0f, Scene.Text("abcd", { style with Align = TextAlign.Left }))))
+    check "paper: turned text keeps its angle and starts where it starts"
+        (match runs upright with
+         | [| r |] -> abs (r.Angle + System.Math.PI * 0.5) < 0.001 && abs (r.X - 9.5) < 0.01 && abs (r.Y + r.H * 0.5 + r.Size * 0.35 - 50.0) < 0.01
+         | _ -> false)
     let light = Theme.light (FontId 0UL)
     let chart =
         el Kind.Chart [ "title", Atom.Text "Revenue" ]
@@ -348,7 +353,7 @@ let private paperTests () =
             (shapes boxes |> Array.forall (fun (segments, _) -> points segments |> Array.forall (fun p -> p.X >= -1.0 && p.X <= 301.0 && p.Y >= -1.0 && p.Y <= 201.0)))
     | ValueNone -> check "paper: a chart is drawn" false
     let page = el Kind.Doc [] [ chart ]
-    let file = PdfWrite.renderDrawn (ChartElement.draw halves light fixedData) "Chart" Flow.Setting.a4 (fun _ -> ValueNone) page
+    let file = PdfWrite.renderDrawn (ChartElement.draw PdfWrite.advances light fixedData) "Chart" Flow.Setting.a4 (fun _ -> ValueNone) page
     let content = String(file |> Array.map char)
     check "paper: the chart reaches the PDF, its text and its outlines" (content.Contains "(Revenue) Tj" && content.Contains "(Q2) Tj" && content.Contains " c\n")
 
