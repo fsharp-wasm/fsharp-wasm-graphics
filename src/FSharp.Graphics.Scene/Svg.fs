@@ -130,8 +130,8 @@ module Svg =
         colour w "fill" style.Color
         w.Body.Append(">" + escape s + "</text>") |> ignore
 
-    /// What a scene covers, for the flow of a stack; a text is taken to be as wide as the fixed-pitch estimate says.
-    let private extent (s: Scene) : Rect option =
+    /// What a scene covers, for the flow of a stack in a lowering of an unresolved scene; a text is taken to be as wide as the fixed-pitch estimate says.
+    let extent (s: Scene) : Rect option =
         let measured = TextEngine.approximate
         Resolve.bounds (
             let rec sized (s: Scene) : Scene =

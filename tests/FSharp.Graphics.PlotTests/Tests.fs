@@ -403,6 +403,7 @@ let hoverTests () =
     check "legend: a click inside an item names it" (Plot.legendAt p (Vec2.create (it.Box.X + 5.0f) (it.Box.Y + 5.0f)) = Some "B" && (Plot.legendAt p (Vec2.create 1.0f 1.0f)).IsNone)
     check "legend: toggling a name switches it off and on" (let v = View.toggle view "A" in View.isHidden v "A" && not (View.isHidden (View.toggle v "A") "A"))
     check "legend: a switched-off series is not in the plan, but in the legend" (let q = Plot.plan (View.toggle view "A") spec in (rects q).Length = 3 && q.Legend.Length = 2 && not q.Legend.[0].On)
+    check "legend: a series without a name has no entry" ((Plot.plan view (Plot.create |> Plot.categories [| "a"; "b" |] |> Plot.bars "" [| 1.0; 2.0 |])).Legend.Length = 0)
     let rows = Plot.plan (View.make 300.0f 400.0f theme) (Plot.create |> Plot.bars "one" [ 1.0 ] |> Plot.bars "two long name" [ 1.0 ] |> Plot.bars "three longer name" [ 1.0 ] |> Plot.bars "four" [ 1.0 ])
     check "legend: items that do not fit in a row go on the next" (rows.Legend |> Array.map (fun i -> i.Box.Y) |> Array.distinct |> Array.length > 1 && rows.Legend |> Array.forall (fun i -> i.Box.X >= 0.0f && i.Box.X + i.Box.W <= 300.0f))
 

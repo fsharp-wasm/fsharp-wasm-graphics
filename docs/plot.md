@@ -169,6 +169,18 @@ let chart, problems = ChartElement.chart doc node data theme 720.0f 420.0f now  
 `x` are the names of the categories, except where the chart has a scale for its x axis or the series is a scatter or a bubble: there they are numbers.  An empty cell is a gap.  `totals` marks the
 bars of a waterfall that show a total (non-zero).  `percent` shows a fraction as percent.  Style, motion and theme colours are the host's; `color="#rrggbb"` is an authored colour.
 
+### On paper
+
+`ChartElement.draw` is the `draw` of `PdfWrite.renderDrawn` (fsharp-wasm-core): the chart of a document reaches its PDF as shapes and text, laid out as on a screen and set in points.
+
+```fsharp
+let bytes = PdfWrite.renderDrawn (ChartElement.draw PdfWrite.advances (Theme.light font) data) title Flow.Setting.a4 pictures document
+```
+
+The first argument of `draw` is the widths of the paper's fonts, which align its text.  `Paper.boxes` does the same for any scene.  Paper has no alpha, so a translucent colour is mixed with the
+ground and a gradient with itself; images are left out; a clip cuts shapes, and a text whose middle it hides is left out.  Turned text (the title of a value axis) stands level until
+`Flow.Run` has an angle (fsharp-wasm-core#41), and `PdfWrite.advances` is not public yet (the same issue).
+
 ## Tests
 
 `tests/FSharp.Graphics.PlotTests`: the builder, the scales, and a layout of every kind checked against what it has to mean (a bar is as high as its value, the slices of a pie add up to the

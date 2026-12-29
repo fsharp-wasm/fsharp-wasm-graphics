@@ -112,6 +112,8 @@ module Page =
         let px = th.TextPx
         let head = (if title <> "" then px * 2.0f else 0.0f) + (if subtitle <> "" then px * 1.6f else 0.0f) + (if title <> "" || subtitle <> "" then 6.0f else 0.0f)
         let rowH = px * 2.0f
+        // what has no name has nothing to say in a legend
+        let items = items |> Array.filter (fun (n, _, _) -> n <> "")
         match at with
         | LegendRight when items.Length > 0 ->
             let w = items |> Array.fold (fun m (n, _, _) -> max m (itemWidth th n)) 0.0f

@@ -4,6 +4,8 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-29: **a chart reaches a PDF** (fsharp-wasm-core#41, step 5): `Paper` of `FSharp.Graphics.Charts.Live` turns a scene into the shapes and text of `FSharp.Wasm.Info.Flow`, and `ChartElement.draw` is the `draw` of `PdfWrite.renderDrawn`.  Needs the core after 0.2.5-preview.
+- 2026-12-29: `Plot`: a series without a name has no entry in the legend (it was a coloured square beside nothing).
 - 2026-12-29: **a chart as data in a document** (fsharp-wasm-core#41, step 5): `ChartElement` of `FSharp.Graphics.Charts.Live` reads a `chart` element into a `Spec`, its data by reference, so that a changed cell redraws it; `Color.tryHex` reads `#rrggbb`.
 - 2026-12-29: **one package for the charts on the data graph** (#19): `PlotLive` moved into `FSharp.Graphics.Charts.Live`; `FSharp.Graphics.Plot.Live` ends with 0.2.6-preview, its last version.  Namespaces and names are as they were; a program that named the old package names `FSharp.Graphics.Charts.Live`.  [docs/which-chart.md](docs/which-chart.md) says which chart library is for what.
 - 2026-12-29: **the keyboard no longer dies when the pointer is over nothing** (`Hit.Dispatcher`): after a window was made smaller or a device turned, keys and text reached no handler until the pointer moved; they go to the root of the scene now. The wheel stays with the pointer.

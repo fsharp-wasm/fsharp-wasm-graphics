@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/FSharp.Graphics.Charts.Live/FSharp.Graphics.Charts.Live.fsproj" />
+    <PackageReference Include="FSharp.Wasm.Documents" />
   </ItemGroup>
 </Project>

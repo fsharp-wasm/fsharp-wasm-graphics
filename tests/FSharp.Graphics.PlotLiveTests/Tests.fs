@@ -5,7 +5,9 @@ open System
 open FSharp.Math
 open FSharp.Wasm.Graph
 open FSharp.Wasm.Info
+open FSharp.Wasm.Documents
 open FSharp.Graphics.Core
+open FSharp.Graphics.Primitives
 open FSharp.Graphics.Scene
 open FSharp.Graphics.Charts
 open FSharp.Graphics.Plot
@@ -226,7 +228,7 @@ let private kindsTests () =
 // ---- a chart that is part of a document ----------------------------------------------------------------------------------------------------
 
 let private el (kind: string) (props: (string * Atom) list) (kids: Element list) = Element.node kind props kids
-let private series (props: (string * Atom) list) = el ChartElement.Series props []
+let private series (props: (string * Atom) list) = el Kind.Series props []
 
 /// The references of the tests: fixed columns.
 let private fixedData : ChartData =
@@ -241,13 +243,13 @@ let private fixedData : ChartData =
         | _ -> None
 
 let private chartElementTests () =
-    let chart (props: (string * Atom) list) (kids: Element list) = ChartElement.spec fixedData (el ChartElement.Chart props kids)
+    let chart (props: (string * Atom) list) (kids: Element list) = ChartElement.spec fixedData (el Kind.Chart props kids)
     let built, problems =
         chart [ "title", Atom.Text "Revenue"; "stacking", Atom.Text "stacked"; "legend", Atom.Text "top" ]
             [ series [ "title", Atom.Text "2025"; "kind", Atom.Text "bar"; "x", Atom.Text "#q"; "y", Atom.Text "#a"; "color", Atom.Text "#ff8000" ]
               series [ "title", Atom.Text "Target"; "x", Atom.Text "#q"; "y", Atom.Text "#b"; "curve", Atom.Text "smooth"; "secondary", Bool true ]
-              el ChartElement.Axis [ "which", Atom.Text "y"; "title", Atom.Text "EUR"; "min", Num 0.0; "format", Atom.Text "fixed:1"; "grid", Bool false ] []
-              el ChartElement.Note [ "kind", Atom.Text "hline"; "value", Num 5.0; "label", Atom.Text "plan" ] [] ]
+              el Kind.Axis [ "which", Atom.Text "y"; "title", Atom.Text "EUR"; "min", Num 0.0; "format", Atom.Text "fixed:1"; "grid", Bool false ] []
+              el Kind.Note [ "kind", Atom.Text "hline"; "value", Num 5.0; "label", Atom.Text "plan" ] [] ]
     check "element: a sound chart has no problems" problems.IsEmpty
     check "element: title, stacking and legend" (built.Title = "Revenue" && built.Stacking = Stacked && built.Legend = LegendTop)
     check "element: the categories are the names of x" (built.Categories = [| "Q1"; "Q2"; "Q3" |])
@@ -260,7 +262,7 @@ let private chartElementTests () =
     check "element: the note" (built.Annotations.Length = 1)
     let pie, _ = chart [] [ series [ "kind", Atom.Text "pie"; "x", Atom.Text "#q"; "y", Atom.Text "#a" ] ]
     check "element: a kind brings what its builder gives" (pie.Series.[0].Labels && pie.Series.[0].Kind = PieChart)
-    let dial, _ = chart [] [ el ChartElement.Axis [ "which", Atom.Text "y"; "max", Num 8.0 ] []; series [ "kind", Atom.Text "gauge"; "y", Atom.Text "#a" ] ]
+    let dial, _ = chart [] [ el Kind.Axis [ "which", Atom.Text "y"; "max", Num 8.0 ] []; series [ "kind", Atom.Text "gauge"; "y", Atom.Text "#a" ] ]
     check "element: a gauge takes its range from the axis" (dial.Sweep = 270.0f && dial.Y.Max = Some 8.0 && dial.Series.[0].Ys = [| 4.0 |])
     let fall, _ = chart [] [ series [ "kind", Atom.Text "waterfall"; "x", Atom.Text "#q"; "y", Atom.Text "#a"; "totals", Atom.Text "#flags" ] ]
     check "element: the totals of a waterfall" (fall.Series.[0].Totals = [| false; false; true |])
@@ -281,7 +283,7 @@ let private chartElementTests () =
 let private liveElementTests () =
     let doc, node = sales [| 3.0; 1.0 |]
     let element =
-        el ChartElement.Chart [] [ series [ "title", Atom.Text "Sales"; "kind", Atom.Text "bar"; "y", Atom.Text "#data!y" ] ]
+        el Kind.Chart [] [ series [ "title", Atom.Text "Sales"; "kind", Atom.Text "bar"; "y", Atom.Text "#data!y" ] ]
     let placed, _ = Info.create doc element
     let data : ChartData =
         fun reference ->
@@ -297,9 +299,58 @@ let private liveElementTests () =
     append doc node [| 5.0 |] |> ignore
     let settled = run plot settled 200
     check "element live: an appended value is a third bar" (count () = 3)
-    Info.update doc placed.Id (el ChartElement.Chart [ "title", Atom.Text "New" ] element.Kids) |> ignore
+    Info.update doc placed.Id (el Kind.Chart [ "title", Atom.Text "New" ] element.Kids) |> ignore
     run plot settled 200 |> ignore
     check "element live: an edit of the element is drawn" (match plot.Plotter.Plan with ValueSome p -> p.Head.Title = "New" | ValueNone -> false)
+
+/// The widths the tests give the paper's fonts: half a size a character.
+let private halves : Paper.Metrics = fun _ size s -> Array.init (s.Length + 1) (fun i -> float i * size * 0.5)
+
+let private paperTests () =
+    let runs (boxes: Flow.Box[]) = boxes |> Array.choose (function Flow.Box.Run r -> Some r | _ -> None)
+    let shapes (boxes: Flow.Box[]) = boxes |> Array.choose (function Flow.Shape(segments, paint) -> Some(segments, paint) | _ -> None)
+    let points (segments: Flow.Segment[]) =
+        [| for s in segments do
+               match s with
+               | Flow.MoveTo p | Flow.LineTo p -> yield p
+               | Flow.CurveTo(a, b, c) -> yield! [ a; b; c ]
+               | Flow.Close -> () |]
+    let square = Shape(Shapes.roundedRect (FSharp.Math.Rect.create 10.0f 20.0f 40.0f 40.0f) (CornerRadius.all 0.0f) (Solid(Color.rgb 0uy 0uy 0uy)))
+    let plain = Paper.boxes halves Color.White 0.5f square
+    check "paper: a rectangle, at the scale of the paper" (match shapes plain with [| segments, paint |] -> (points segments |> Array.map (fun p -> p.X) |> Array.max) = 25.0 && paint.Fill = ValueSome(Flow.Ink.Rgb 0) | _ -> false)
+    let faded = Paper.boxes halves Color.White 1.0f (Scene.Opacity(0.5f, square))
+    check "paper: a translucent colour is mixed with the ground" (match shapes faded with [| _, paint |] -> paint.Fill = ValueSome(Flow.Ink.Rgb 0x808080) | _ -> false)
+    let clipped = Paper.boxes halves Color.White 1.0f (Scene.Clip(FSharp.Math.Rect.create 0.0f 0.0f 30.0f 30.0f, square))
+    check "paper: what a clip hides is not drawn"
+        (match shapes clipped with
+         | [| segments, _ |] -> points segments |> Array.forall (fun p -> p.X <= 30.01 && p.Y <= 30.01 && p.X >= 9.99 && p.Y >= 19.99)
+         | _ -> false)
+    let style = { TextStyle.defaultStyle (FontId 0UL) with SizePx = 10.0f; Align = TextAlign.Right }
+    let right = Paper.boxes halves Color.White 1.0f (Scene.Clip(FSharp.Math.Rect.create 0.0f 0.0f 100.0f 16.0f, Scene.Text("abcd", style)))
+    check "paper: text is aligned with the widths of the paper" (match runs right with [| r |] -> abs (r.X - 80.0) < 0.01 && r.Size = 10.0 | _ -> false)
+    let corners = [| Vec2.create 0.0f 0.0f; Vec2.create 10.0f 0.0f; Vec2.create 10.0f 10.0f; Vec2.create 0.0f 10.0f |]
+    let poly = Paper.boxes halves Color.White 1.0f (Shape(PrimitiveShape.Path(PolygonSdf corners, Solid(Color.rgb 0uy 0uy 0uy), None, None)))
+    check "paper: a polygon is one outline, closed at its end"
+        (match shapes poly with
+         | [| segments, _ |] -> segments.Length = 5 && segments.[4] = Flow.Close && (segments |> Array.filter (fun s -> s = Flow.Close)).Length = 1
+         | _ -> false)
+    let light = Theme.light (FontId 0UL)
+    let chart =
+        el Kind.Chart [ "title", Atom.Text "Revenue" ]
+            [ series [ "title", Atom.Text "2025"; "kind", Atom.Text "bar"; "x", Atom.Text "#q"; "y", Atom.Text "#a" ] ]
+    check "paper: what is no chart is left to others" (ChartElement.draw halves light fixedData (el "para" [] []) 300.0 200.0 = ValueNone)
+    match ChartElement.draw halves light fixedData chart 300.0 200.0 with
+    | ValueSome boxes ->
+        let texts = runs boxes |> Array.map (fun r -> r.Text)
+        check "paper: the title and the categories are text" (Array.contains "Revenue" texts && Array.contains "Q1" texts && Array.contains "Q3" texts)
+        check "paper: the bars are shapes" ((shapes boxes).Length >= 3)
+        check "paper: all of it inside its place"
+            (shapes boxes |> Array.forall (fun (segments, _) -> points segments |> Array.forall (fun p -> p.X >= -1.0 && p.X <= 301.0 && p.Y >= -1.0 && p.Y <= 201.0)))
+    | ValueNone -> check "paper: a chart is drawn" false
+    let page = el Kind.Doc [] [ chart ]
+    let file = PdfWrite.renderDrawn (ChartElement.draw halves light fixedData) "Chart" Flow.Setting.a4 (fun _ -> ValueNone) page
+    let content = String(file |> Array.map char)
+    check "paper: the chart reaches the PDF, its text and its outlines" (content.Contains "(Revenue) Tj" && content.Contains "(Q2) Tj" && content.Contains " c\n")
 
 let run' () : int =
     failures <- 0
@@ -315,6 +366,7 @@ let run' () : int =
     kindsTests ()
     chartElementTests ()
     liveElementTests ()
+    paperTests ()
     printfn "%d checks, %d failed" count failures
     failures
 

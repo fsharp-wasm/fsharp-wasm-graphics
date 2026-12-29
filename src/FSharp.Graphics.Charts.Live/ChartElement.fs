@@ -23,15 +23,6 @@ type ChartData = string -> Atom[] option
 /// for its x axis or the series is a scatter or a bubble: there they are numbers.  `percent` shows a fraction (0.25) as 25 %.  Style, motion and the colours of the theme are the host's.
 module ChartElement =
 
-    [<Literal>]
-    let Chart = "chart"
-    [<Literal>]
-    let Series = "series"
-    [<Literal>]
-    let Axis = "axis"
-    [<Literal>]
-    let Note = "note"
-
     /// An annotation that names no colour: a quiet grey that reads on a light and on a dark ground.
     let private quiet : Color = Color.rgb 148uy 163uy 184uy
 
@@ -190,10 +181,10 @@ module ChartElement =
         | "" | "plot" ->
             let parts (kind: string) = chart.Kids |> List.filter (fun k -> k.Kind = kind)
             for k in chart.Kids do
-                if k.Kind <> Series && k.Kind <> Axis && k.Kind <> Note then report ("chart: a " + k.Kind + " is no part of a chart")
+                if k.Kind <> Kind.Series && k.Kind <> Kind.Axis && k.Kind <> Kind.Note then report ("chart: a " + k.Kind + " is no part of a chart")
             let titled = Plot.create |> Plot.title (Element.str "title" chart) |> Plot.subtitle (Element.str "subtitle" chart)
             let framed =
-                parts Axis
+                parts Kind.Axis
                 |> List.fold (fun (s: Spec) (e: Element) ->
                     match Element.str "which" e with
                     | "x" -> Plot.xAxis (axis report e) s
@@ -202,9 +193,9 @@ module ChartElement =
                     | which ->
                         report ("axis: which=\"" + which + "\" is not x, y or y2")
                         s) titled
-            let scaledX = parts Axis |> List.exists (fun e -> Element.str "which" e = "x" && Element.str "scale" e <> "")
-            let filled = parts Series |> List.fold (series report data scaledX) framed
-            let noted = parts Note |> List.choose (note report) |> List.fold (fun s a -> Plot.annotate a s) filled
+            let scaledX = parts Kind.Axis |> List.exists (fun e -> Element.str "which" e = "x" && Element.str "scale" e <> "")
+            let filled = parts Kind.Series |> List.fold (series report data scaledX) framed
+            let noted = parts Kind.Note |> List.choose (note report) |> List.fold (fun s a -> Plot.annotate a s) filled
             // after the series: what the chart says stands over what a kind brought with it
             let result =
                 { noted with
@@ -225,3 +216,12 @@ module ChartElement =
     let chart (doc: Doc) (node: int) (data: ChartData) (theme: Theme) (width: float32) (height: float32) (now: float32) : LivePlot * Calc<string list> =
         let element = read doc node data
         PlotLive.chart doc (PlotLive.spec doc (fun () -> fst element.Value)) theme width height now, Live.derived doc [] (fun () -> snd element.Value)
+
+    /// A chart on paper, for `PdfWrite.renderDrawn (ChartElement.draw PdfWrite.advances theme data)`: laid out as on a screen (96 to the inch) and set in points, as a picture is.  `theme` is one for
+    /// a light ground.  None for what is no chart; what is wrong with one is what `spec` says.
+    let draw (advances: Paper.Metrics) (theme: Theme) (data: ChartData) (element: Element) (width: float) (height: float) : Flow.Box[] voption =
+        if element.Kind <> Kind.Chart then ValueNone
+        else
+            let view = View.make (float32 (width / 0.75)) (float32 (height / 0.75)) theme
+            let plan = Plot.plan view (fst (spec data element))
+            ValueSome(Paper.boxes advances theme.Background 0.75f (Plot.scene plan plan.Target None))
