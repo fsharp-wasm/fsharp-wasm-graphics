@@ -36,6 +36,20 @@ module Rect =
         let y = Scalar.min' a.Y b.Y
         create x y (Scalar.max' (right a) (right b) - x) (Scalar.max' (bottom a) (bottom b) - y)
     
+    /// Whether the segment from `a` to `b` has a part inside the rectangle (Liang and Barsky); one that only touches a side has none.
+    let crosses (a: Vec2) (b: Vec2) (r: Rect) : bool =
+        let mutable enter = 0.0f
+        let mutable leave = 1.0f
+        // one side at a time: `towards` is how fast the segment goes out through it, `room` how far inside of it the start is
+        let within (towards: float32) (room: float32) =
+            if towards = 0.0f then room > 0.0f
+            else
+                let t = room / towards
+                if towards < 0.0f then enter <- Scalar.max' enter t else leave <- Scalar.min' leave t
+                enter < leave
+        let dx, dy = b.X - a.X, b.Y - a.Y
+        within -dx (a.X - r.X) && within dx (r.X + r.W - a.X) && within -dy (a.Y - r.Y) && within dy (r.Y + r.H - a.Y)
+
     let inline overlaps (a: Rect) (b: Rect) =
         a.X < right b && right a > b.X && a.Y < bottom b && bottom a > b.Y
     

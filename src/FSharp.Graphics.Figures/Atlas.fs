@@ -149,7 +149,7 @@ module Atlas =
             | _ -> None)
 
     /// The places as dots, their area their value, the largest first so that the small ones lie on top; and their names where there is room.
-    let private spots (th: Theme) (room: Rect) (screen: LonLat -> Vec2) (places: Place[]) : Mark[] =
+    let private spots (th: Theme) (room: Rect) (screen: LonLat -> Vec2) (flows: Mark[]) (places: Place[]) : Mark[] =
         let most = places |> Array.fold (fun m p -> max m (Kit.positive p.Value)) 0.0
         let largest = max 7.0f (min room.W room.H * 0.045f)
         let sized =
@@ -175,7 +175,7 @@ module Atlas =
                 let full = { Kit.label ("place/" + p.Name + "/label") at th.TextPx th.Text (p.Name + "  " + Fmt.value p.Value) with Ties = [| p.Name |]; Order = 2 }
                 [ full; { full with Text = p.Name } ])
         let taken = sized |> Array.map (fun (_, at, r) -> Rect.create (at.X - r) (at.Y - r) (2.0f * r) (2.0f * r))
-        Array.append dots (Kit.declutter room taken names)
+        Array.append dots (Kit.declutter room taken flows names)
 
     let private count (n: int) (one: string) = string n + " " + one + (if n = 1 then "" else "s")
 
@@ -213,10 +213,11 @@ module Atlas =
                 let screen = fit land' a.Projection.Place extent
                 let spot (name: string) = a.Places |> Array.tryFind (fun p -> p.Name = name) |> Option.map (fun p -> screen p.At)
                 let shade = if shown "areas" then shade else fun _ -> Color.lerp th.Plot th.Muted 0.25f, ""
+                let routes = if shown "flows" then lanes th spot a.Flows else [||]
                 Kit.drawing
                     [| yield! areas th screen shade a
                        match range with
                        | Some r -> yield! key th room r
                        | None -> ()
-                       if shown "flows" then yield! lanes th spot a.Flows
-                       if shown "places" then yield! spots th land' screen a.Places |]))
+                       yield! routes
+                       if shown "places" then yield! spots th land' screen routes a.Places |]))

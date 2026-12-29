@@ -380,7 +380,7 @@ let private atlasTests () =
     check "a place says its value beside its name" ((mark "place/Beta/label" p).Text.StartsWith "Beta  16")
     // a label that does not fit with its value still names
     let long = Kit.label "long" (Vec2.create 0.0f 20.0f) 12.0f theme.Text "Product sales  97.39M"
-    let narrow = Kit.declutter (Rect.create 0.0f 0.0f 100.0f 40.0f) [] [| [ { At = Vec2.create 2.0f 20.0f; Align = TextAlign.Left } ], [ long; { long with Text = "Product sales" } ] |]
+    let narrow = Kit.declutter (Rect.create 0.0f 0.0f 100.0f 40.0f) [] [] [| [ { At = Vec2.create 2.0f 20.0f; Align = TextAlign.Left } ], [ long; { long with Text = "Product sales" } ] |]
     check "a label takes the shorter text where the longer has no room" (narrow.Length = 1 && narrow.[0].Text = "Product sales")
     check "the legend has the kinds" ((p.Legend |> Array.map (fun i -> i.Name)) = [| "areas"; "places"; "flows" |])
     let without (kind: string) = (Atlas.figure atlas).Layout { view with Hidden = [| kind |] }
@@ -390,6 +390,45 @@ let private atlasTests () =
     let bare = layout (Atlas.figure (Atlas.create "Bare" (regionsOf squares)))
     check "a map without values has no key and no legend" (sound bare && bare.Legend.Length = 0 && not (has "key/0" bare))
     check "an empty map is a plan" ((marks (layout (Atlas.figure (Atlas.create "Nothing" [||])))).Length = 0)
+
+/// Labels keep clear of links, on fixed layouts: the same ones with and without the links given to `declutter`.
+let private clutterTests () =
+    let room = Rect.create 0.0f 0.0f 640.0f 400.0f
+    let size = 12.0f
+    let name (text: string) = { Kit.label text Vec2.zero size theme.Text text with Ties = [| text |] }
+    let line (key: string) (points: (float32 * float32) list) = Kit.line key [| for x, y in points -> Vec2.create x y |] 1.0f theme.Muted
+    let spot (x: float32) (y: float32) : Kit.Spot = { At = Vec2.create x y; Align = TextAlign.Left }
+    let at (m: Mark) = m.Geo.[0], m.Geo.[1]
+    let one (links: Mark list) (spots: Kit.Spot list) = Kit.declutter room [] links [| spots, [ name "alpha" ] |] |> Array.map at
+    let across = line "across" [ 0.0f, 100.0f; 200.0f, 100.0f ]
+    let second = line "second" [ 0.0f, 140.0f; 200.0f, 140.0f ]
+    check "clutter: a label takes the spot that is clear of the link" (one [ across ] [ spot 10.0f 100.0f; spot 10.0f 140.0f ] = [| 10.0f, 140.0f |])
+    check "clutter: a link that only passes by moves nothing" (one [ line "by" [ 0.0f, 80.0f; 200.0f, 80.0f ] ] [ spot 10.0f 100.0f; spot 10.0f 140.0f ] = [| 10.0f, 100.0f |])
+    check "clutter: where no spot is clear, the fewest links" (one [ across; line "both" [ 0.0f, 101.0f; 200.0f, 101.0f ]; second ] [ spot 10.0f 100.0f; spot 10.0f 140.0f ] = [| 10.0f, 140.0f |])
+    check "clutter: among equals the preferred spot, and the label stays" (one [ across; second ] [ spot 10.0f 100.0f; spot 10.0f 140.0f ] = [| 10.0f, 100.0f |])
+    let band = Kit.polygon "band" [| Vec2.create 0.0f 60.0f; Vec2.create 300.0f 60.0f; Vec2.create 300.0f 130.0f; Vec2.create 0.0f 130.0f |] Vec2.zero theme.Muted
+    check "clutter: inside a band is on it" (one [ band ] [ spot 10.0f 100.0f; spot 10.0f 200.0f ] = [| 10.0f, 200.0f |])
+    // a mesh of links under a lattice of labels, from a fixed congruential sequence: the same layout under .NET and as WebAssembly
+    let mutable state = 7u
+    let next (upto: float32) =
+        state <- state * 1664525u + 1013904223u
+        float32 (state >>> 16) / 65536.0f * upto
+    let links = [ for i in 0 .. 79 -> line (string i) [ next 640.0f, next 400.0f; next 640.0f, next 400.0f ] ]
+    let labels =
+        [| for i in 0 .. 59 ->
+             let x, y = 20.0f + float32 (i % 8) * 75.0f, 20.0f + float32 (i / 8) * 48.0f
+             [ spot x y; spot x (y + 14.0f); spot x (y - 14.0f); spot (x - 30.0f) y ], [ name ("n" + string i) ] |]
+    let boxes (marks: Mark[]) = marks |> Array.map (fun m -> Kit.boxOf m.Size m.Text { At = Vec2.create m.Geo.[0] m.Geo.[1]; Align = m.Align })
+    let crossings (marks: Mark[]) =
+        boxes marks
+        |> Array.sumBy (fun box -> links |> List.filter (fun l -> Rect.crosses (Vec2.create l.Geo.[0] l.Geo.[1]) (Vec2.create l.Geo.[2] l.Geo.[3]) box) |> List.length)
+    let before = Kit.declutter room [] [] labels
+    let after = Kit.declutter room [] links labels
+    printfn "clutter: %d labels, %d label/link crossings without links given, %d with" after.Length (crossings before) (crossings after)
+    check "clutter: no label is lost" ((after |> Array.map (fun m -> m.Text)) = (before |> Array.map (fun m -> m.Text)))
+    check "clutter: fewer crossings, by a third at least" (crossings after * 3 <= crossings before * 2)
+    let placed = boxes after
+    check "clutter: no label covers another" (seq { 0 .. placed.Length - 1 } |> Seq.forall (fun i -> seq { i + 1 .. placed.Length - 1 } |> Seq.forall (fun j -> not (Rect.overlaps placed.[i] placed.[j]))))
 
 let private worldTests () =
     let countries = World.countries ()
@@ -422,6 +461,7 @@ let private runAll () =
     tableTests ()
     geoTests ()
     atlasTests ()
+    clutterTests ()
     worldTests ()
 
 let run () : int =

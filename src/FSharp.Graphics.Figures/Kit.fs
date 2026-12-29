@@ -60,28 +60,92 @@ module Kit =
     /// Where a label may stand: its point, and where that point is in the text.
     type Spot = { At: Vec2; Align: TextAlign }
 
-    let private boxOf (size: float32) (text: string) (s: Spot) : Rect =
+    /// The room a label of this size takes at a spot.
+    let boxOf (size: float32) (text: string) (s: Spot) : Rect =
         // the width is an estimate, and two names that only just miss each other read as one: a third of the size stays free between them
         let w = Axes.textWidthAt size text * 0.9f + size * 0.35f
         let left = match s.Align with TextAlign.Left -> s.At.X | TextAlign.Right -> s.At.X - w | _ -> s.At.X - w * 0.5f
         Rect.create left (s.At.Y - size * 0.6f) w (size * 1.2f)
 
-    let private overlap (a: Rect) (b: Rect) : bool = a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H
+    [<Literal>]
+    let private Cell = 48.0f
+
+    /// How many links a box lies on.  A link is a line mark, or a filled one (a band), which is also lain on by what is wholly inside it.  The segments are kept in a grid, so that a box asks its
+    /// neighbourhood only: a network has thousands of them and every label several places.
+    let private crossing (room: Rect) (links: Mark seq) : Rect -> int =
+        let columns, rows = 1 + int (room.W / Cell), 1 + int (room.H / Cell)
+        let cells = Array.init (columns * rows) (fun _ -> ResizeArray<struct (int * Vec2 * Vec2)>())
+        let areas = ResizeArray<struct (int * ISdfShape)>()
+        let span (from: float32) (upto: float32) (origin: float32) (count: int) =
+            let index (v: float32) = max 0 (min (count - 1) (int ((v - origin) / Cell)))
+            struct (index (min from upto), index (max from upto))
+        let over (x0: float32) (y0: float32) (x1: float32) (y1: float32) (act: ResizeArray<struct (int * Vec2 * Vec2)> -> unit) =
+            let struct (c0, c1) = span x0 x1 room.X columns
+            let struct (r0, r1) = span y0 y1 room.Y rows
+            for r in r0 .. r1 do
+                for c in c0 .. c1 do act cells.[r * columns + c]
+        let mutable count = 0
+        for m in links do
+            let points = Array.init (m.Geo.Length / 2) (fun i -> Vec2.create m.Geo.[2 * i] m.Geo.[2 * i + 1])
+            let id = count
+            let closed = m.Kind = PolyMark && points.Length > 2
+            for i in 0 .. points.Length - (if closed then 1 else 2) do
+                let a, b = points.[i], points.[(i + 1) % points.Length]
+                over a.X a.Y b.X b.Y (fun cell -> cell.Add(struct (id, a, b)))
+            if closed then areas.Add(struct (id, PolygonSdf points :> ISdfShape))
+            count <- count + 1
+        // the last box that counted a link: each counts once
+        let seen = Array.zeroCreate<int> count
+        let mutable asked = 0
+        fun box ->
+            asked <- asked + 1
+            let mutable found = 0
+            let mark (id: int) =
+                seen.[id] <- asked
+                found <- found + 1
+            over box.X box.Y (box.X + box.W) (box.Y + box.H) (fun cell ->
+                for struct (id, a, b) in cell do
+                    if seen.[id] <> asked && Rect.crosses a b box then mark id)
+            let middle = Vec2.create (box.X + box.W * 0.5f) (box.Y + box.H * 0.5f)
+            for struct (id, area) in areas do
+                if seen.[id] <> asked && area.Sdf middle < 0.0f then mark id
+            found
 
     /// Labels that do not cover each other or the `taken` boxes: every one, in the order given (the important ones first), is the first of its texts (the most telling first)
-    /// that one of its spots has room for, inside `room`; it is left out if none has (the card of its mark still says the name).
-    let declutter (room: Rect) (taken: Rect seq) (labels: (Spot list * Mark list)[]) : Mark[] =
+    /// that one of its spots has room for, inside `room`; it is left out if none has (the card of its mark still says the name).  Each then moves to the spot of its own that lies on the fewest
+    /// `links`: none is lost for them, and a line is crossed only where no free spot is clear of it.
+    let declutter (room: Rect) (taken: Rect seq) (links: Mark seq) (labels: (Spot list * Mark list)[]) : Mark[] =
         let occupied = ResizeArray<Rect>(taken)
-        let free (box: Rect) =
-            box.X >= room.X - 1.0f && box.X + box.W <= room.X + room.W + 1.0f && box.Y >= room.Y - 1.0f && box.Y + box.H <= room.Y + room.H + 1.0f
-            && not (occupied |> Seq.exists (overlap box))
-        let placed (spots: Spot list) (m: Mark) = spots |> List.tryFind (fun s -> free (boxOf m.Size m.Text s)) |> Option.map (fun s -> m, s)
-        [| for spots, texts in labels do
-             match texts |> List.tryPick (placed spots) with
-             | Some(m, s) ->
-                 occupied.Add(boxOf m.Size m.Text s)
-                 yield { m with Geo = [| s.At.X; s.At.Y |]; Origin = [| s.At.X; s.At.Y |]; Align = s.Align }
-             | None -> () |]
+        let free (own: int) (box: Rect) =
+            let mutable ok = box.X >= room.X - 1.0f && box.X + box.W <= room.X + room.W + 1.0f && box.Y >= room.Y - 1.0f && box.Y + box.H <= room.Y + room.H + 1.0f
+            let mutable i = 0
+            while ok && i < occupied.Count do
+                ok <- i = own || not (Rect.overlaps box occupied.[i])
+                i <- i + 1
+            ok
+        let first = occupied.Count
+        let chosen = ResizeArray<struct (Spot list * Mark * Spot)>()
+        for spots, texts in labels do
+            let placed (m: Mark) = spots |> List.tryFind (fun s -> free -1 (boxOf m.Size m.Text s)) |> Option.map (fun s -> struct (spots, m, s))
+            match List.tryPick placed texts with
+            | Some(struct (_, m, s) as label) ->
+                occupied.Add(boxOf m.Size m.Text s)
+                chosen.Add label
+            | None -> ()
+        let lies = crossing room links
+        for i in 0 .. chosen.Count - 1 do
+            let struct (spots, m, _) = chosen.[i]
+            let mutable best = lies occupied.[first + i]
+            for spot in spots do
+                if best > 0 then
+                    let box = boxOf m.Size m.Text spot
+                    if free (first + i) box then
+                        let n = lies box
+                        if n < best then
+                            best <- n
+                            occupied.[first + i] <- box
+                            chosen.[i] <- struct (spots, m, spot)
+        [| for struct (_, m, s) in chosen -> { m with Geo = [| s.At.X; s.At.Y |]; Origin = [| s.At.X; s.At.Y |]; Align = s.Align } |]
 
     let tip (title: string) (name: string) (value: string) : Tip = { Title = title; Name = name; Value = value }
 

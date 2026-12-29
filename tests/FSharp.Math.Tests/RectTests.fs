@@ -44,3 +44,14 @@ let run () =
         let bounds = Rect.expand 1e-4f (Rect.boundsOf [a; b; c])
         Rect.contains a bounds && Rect.contains b bounds && Rect.contains c bounds
     )
+
+    // the segment against 256 points along it: a point inside means crossed; crossed means a point inside once the rectangle is a little wider
+    test "crosses agrees with points along the segment" (fun (r: Rect, a: Vec2, b: Vec2) ->
+        let along = Seq.init 257 (fun i -> Vec2.create (a.X + (b.X - a.X) * float32 i / 256.0f) (a.Y + (b.Y - a.Y) * float32 i / 256.0f))
+        let strictly (r: Rect) (p: Vec2) = p.X > r.X && p.X < r.X + r.W && p.Y > r.Y && p.Y < r.Y + r.H
+        let hit = Rect.crosses a b r
+        let near = Vec2.distance a b / 256.0f + 1e-3f
+        (not (along |> Seq.exists (strictly (Rect.expand -1e-3f r))) || hit) && (not hit || Rect.area r < 1e-3f || along |> Seq.exists (strictly (Rect.expand near r))))
+
+    test "crosses: a segment on a side does not" (fun (r: Rect) ->
+        not (Rect.crosses (Vec2.create r.X r.Y) (Vec2.create (r.X + r.W) r.Y) r))

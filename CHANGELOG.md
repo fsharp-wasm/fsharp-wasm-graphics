@@ -4,6 +4,7 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-29: **the names of a figure keep clear of its links** (#23): graphs, sankeys and maps place each name on as few lines as its free places allow; none is lost.  `Kit.declutter` takes the link marks (`Seq.empty` where there are none), `Kit.boxOf` is the room a label takes, and `Rect.crosses` of `FSharp.Math` tells whether a segment enters a rectangle.
 - 2026-12-29: **a chart reaches a PDF** (fsharp-wasm-core#41, step 5): `Paper` of `FSharp.Graphics.Charts.Live` turns a scene into the shapes and text of `FSharp.Wasm.Info.Flow`, and `ChartElement.draw` is the `draw` of `PdfWrite.renderDrawn`.  Needs the core after 0.2.5-preview.
 - 2026-12-29: `Plot`: a series without a name has no entry in the legend (it was a coloured square beside nothing).
 - 2026-12-29: **a chart as data in a document** (fsharp-wasm-core#41, step 5): `ChartElement` of `FSharp.Graphics.Charts.Live` reads a `chart` element into a `Spec`, its data by reference, so that a changed cell redraws it; `Color.tryHex` reads `#rrggbb`.

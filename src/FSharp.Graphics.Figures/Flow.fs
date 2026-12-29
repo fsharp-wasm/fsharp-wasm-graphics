@@ -129,7 +129,7 @@ module Flow =
                         let name = n.Names.[v]
                         let full = { Kit.label ("name/" + name) (Vec2.create (x v) middle) th.TextPx th.Text (name + "  " + Fmt.value value.[v]) with Ties = [| name |]; Order = layers.[v] }
                         spots, [ full; { full with Text = name } ])
-                    |> Kit.declutter room [ for v in 0 .. count - 1 -> Rect.create (x v) top.[v] wide (high v) ]
+                    |> Kit.declutter room [ for v in 0 .. count - 1 -> Rect.create (x v) top.[v] wide (high v) ] bands
                 Kit.drawing (Array.concat [ bands; nodes; names ])))
 
     /// A chord diagram: the nodes around a circle, each as wide as what goes out of it and comes in, and every flow a ribbon between its two places.
@@ -241,5 +241,5 @@ module Flow =
                             let spots : Kit.Spot list = [ for line in [ 1.0f; 2.4f ] -> { At = Vec2.create x (top - line * th.TextPx); Align = TextAlign.Center } ]
                             let name = Kit.fit th (2.0f * side) n.Names.[v]
                             spots, [ { Kit.label ("col/" + n.Names.[v]) spots.Head.At th.TextPx th.Muted name with Ties = [| n.Names.[v] |] } ])
-                        |> Kit.declutter room Seq.empty
+                        |> Kit.declutter room Seq.empty Seq.empty
                 Kit.drawing (Array.concat [ cells; rows; columns ])))
