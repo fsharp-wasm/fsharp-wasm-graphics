@@ -50,6 +50,8 @@ type CanvasHost(text: ITextEngine) =
     let mutable build : (float32 -> Vec2 -> Scene) option = None
     let mutable designWidth = 0.0f
     let mutable elapsed = 0.0f
+    /// How many pictures had arrived when the last frame was drawn.
+    let mutable pictures = 0
 
     let showCursor (k: CursorKind) : unit =
         if k <> cursor then
@@ -111,6 +113,12 @@ type CanvasHost(text: ITextEngine) =
     /// the transform); 0 never scales.
     member _.Frame(nowMs: float, animated: bool, designW: float32, buildScene: float32 -> Vec2 -> Scene) =
         if started < 0.0 then started <- nowMs
+        // a picture that arrived changes what is seen although no command does: draw all of it again
+        let arrived = Gfx.imagesArrived ()
+        if arrived <> pictures then
+            pictures <- arrived
+            dirty <- true
+            needFull <- true
         if animated || dirty || (wakeAt >= 0.0 && nowMs >= wakeAt) then
             let changed = dirty
             dirty <- false
