@@ -1,7 +1,7 @@
 # Science charts, live charts and diagrams
 
 What `FSharp.Graphics.Charts` has beyond the line, the candles, the bars and the density map (see [charts.md](charts.md)), and the two libraries that build on it:
-`FSharp.Graphics.Charts.Live` (charts on the data graph of fsharp-wasm-core) and `FSharp.Graphics.Diagrams` (node-link diagrams).
+`FSharp.Graphics.Charts.Live` (the charts on the data graph of fsharp-wasm-core) and `FSharp.Graphics.Diagrams` (node-link diagrams).  Which library is for what: [which-chart.md](which-chart.md).
 Everything is a scene of the scene graph, so a chart is drawn by the canvas hosts the same way a widget is, picked and described for assistive technology the same way, and runs
 under .NET and as WebAssembly GC.
 
