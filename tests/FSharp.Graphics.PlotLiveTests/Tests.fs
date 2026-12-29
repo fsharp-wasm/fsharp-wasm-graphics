@@ -4,6 +4,7 @@ module FSharp.Graphics.PlotLiveTests.Tests
 open System
 open FSharp.Math
 open FSharp.Wasm.Graph
+open FSharp.Wasm.Info
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.Charts
@@ -222,6 +223,84 @@ let private kindsTests () =
         check (name + ": and again after an edit") ((c.Plotter.Shown ended2).Marks.Length = (Plot.plan (View.make 640.0f 400.0f theme) (make [| 4.0; 3.0; 2.0; 1.0; 5.0 |])).Target.Marks.Length)
         d.Edit("shrink", fun tx -> tx.Truncate(node, "y", 4)) |> ignore
 
+// ---- a chart that is part of a document ----------------------------------------------------------------------------------------------------
+
+let private el (kind: string) (props: (string * Atom) list) (kids: Element list) = Element.node kind props kids
+let private series (props: (string * Atom) list) = el ChartElement.Series props []
+
+/// The references of the tests: fixed columns.
+let private fixedData : ChartData =
+    fun reference ->
+        match reference with
+        | "#q" -> Some [| Atom.Text "Q1"; Atom.Text "Q2"; Atom.Text "Q3" |]
+        | "#a" -> Some [| Num 4.0; Num 6.0; Num 5.0 |]
+        | "#b" -> Some [| Num 5.0; Nil; Num 7.0 |]
+        | "#short" -> Some [| Num 1.0 |]
+        | "#words" -> Some [| Num 1.0; Atom.Text "two"; Num 3.0 |]
+        | "#flags" -> Some [| Num 0.0; Num 0.0; Num 1.0 |]
+        | _ -> None
+
+let private chartElementTests () =
+    let chart (props: (string * Atom) list) (kids: Element list) = ChartElement.spec fixedData (el ChartElement.Chart props kids)
+    let built, problems =
+        chart [ "title", Atom.Text "Revenue"; "stacking", Atom.Text "stacked"; "legend", Atom.Text "top" ]
+            [ series [ "title", Atom.Text "2025"; "kind", Atom.Text "bar"; "x", Atom.Text "#q"; "y", Atom.Text "#a"; "color", Atom.Text "#ff8000" ]
+              series [ "title", Atom.Text "Target"; "x", Atom.Text "#q"; "y", Atom.Text "#b"; "curve", Atom.Text "smooth"; "secondary", Bool true ]
+              el ChartElement.Axis [ "which", Atom.Text "y"; "title", Atom.Text "EUR"; "min", Num 0.0; "format", Atom.Text "fixed:1"; "grid", Bool false ] []
+              el ChartElement.Note [ "kind", Atom.Text "hline"; "value", Num 5.0; "label", Atom.Text "plan" ] [] ]
+    check "element: a sound chart has no problems" problems.IsEmpty
+    check "element: title, stacking and legend" (built.Title = "Revenue" && built.Stacking = Stacked && built.Legend = LegendTop)
+    check "element: the categories are the names of x" (built.Categories = [| "Q1"; "Q2"; "Q3" |])
+    check "element: two series, their kinds" (built.Series.Length = 2 && built.Series.[0].Kind = BarChart && built.Series.[1].Kind = LineChart)
+    check "element: an authored colour, none for the palette" (built.Series.[0].Color = Some(Color.rgb 255uy 128uy 0uy) && built.Series.[1].Color = None)
+    check "element: curve and second axis" (built.Series.[1].Curve = Smooth && built.Series.[1].OnSecondary)
+    check "element: an empty cell is a gap" (Double.IsNaN built.Series.[1].Ys.[1] && built.Series.[1].Ys.[2] = 7.0)
+    check "element: the axis" (built.Y.Title = "EUR" && built.Y.Min = Some 0.0 && not built.Y.Grid)
+    check "element: the named format" (match built.Y.Format with Some f -> f 1.0 2.0 = "2.0" | None -> false)
+    check "element: the note" (built.Annotations.Length = 1)
+    let pie, _ = chart [] [ series [ "kind", Atom.Text "pie"; "x", Atom.Text "#q"; "y", Atom.Text "#a" ] ]
+    check "element: a kind brings what its builder gives" (pie.Series.[0].Labels && pie.Series.[0].Kind = PieChart)
+    let dial, _ = chart [] [ el ChartElement.Axis [ "which", Atom.Text "y"; "max", Num 8.0 ] []; series [ "kind", Atom.Text "gauge"; "y", Atom.Text "#a" ] ]
+    check "element: a gauge takes its range from the axis" (dial.Sweep = 270.0f && dial.Y.Max = Some 8.0 && dial.Series.[0].Ys = [| 4.0 |])
+    let fall, _ = chart [] [ series [ "kind", Atom.Text "waterfall"; "x", Atom.Text "#q"; "y", Atom.Text "#a"; "totals", Atom.Text "#flags" ] ]
+    check "element: the totals of a waterfall" (fall.Series.[0].Totals = [| false; false; true |])
+    let points, _ = chart [] [ series [ "kind", Atom.Text "scatter"; "x", Atom.Text "#a"; "y", Atom.Text "#a" ] ]
+    check "element: a scatter reads x as numbers" (points.Series.[0].Xs = [| 4.0; 6.0; 5.0 |] && points.Categories.Length = 0)
+    let part, wrong =
+        chart [ "stacking", Atom.Text "sideways" ]
+            [ series [ "title", Atom.Text "lost"; "y", Atom.Text "#nowhere" ]
+              series [ "title", Atom.Text "short"; "x", Atom.Text "#q"; "y", Atom.Text "#short" ]
+              series [ "title", Atom.Text "words"; "y", Atom.Text "#words"; "color", Atom.Text "red" ]
+              el "para" [] [] ]
+    check "element: what can be drawn is" (part.Series.Length = 2 && part.Series.[0].Ys.Length = 1)
+    check "element: every fault is said once" (wrong.Length = 6)
+    let other, why = chart [ "of", Atom.Text "sankey" ] []
+    check "element: another kind of chart is not guessed at" (other.Series.Length = 0 && why.Length = 1)
+
+/// The chart of an element in a document follows its data and the element itself.
+let private liveElementTests () =
+    let doc, node = sales [| 3.0; 1.0 |]
+    let element =
+        el ChartElement.Chart [] [ series [ "title", Atom.Text "Sales"; "kind", Atom.Text "bar"; "y", Atom.Text "#data!y" ] ]
+    let placed, _ = Info.create doc element
+    let data : ChartData =
+        fun reference ->
+            if reference = "#data!y" then
+                let n = doc.Count(node, "y")
+                Some(Array.init n (fun i -> Num (doc.Data(node, "y")).[i]))
+            else None
+    let plot, problems = ChartElement.chart doc placed.Id data theme 640.0f 400.0f 0.0f
+    doc.Engine.Flush() |> ignore
+    let settled = run plot 0.0f 200
+    let count () = match plot.Plotter.Plan with ValueSome p -> bars p.Target | ValueNone -> 0
+    check "element live: two bars" (count () = 2 && problems.Value.IsEmpty)
+    append doc node [| 5.0 |] |> ignore
+    let settled = run plot settled 200
+    check "element live: an appended value is a third bar" (count () = 3)
+    Info.update doc placed.Id (el ChartElement.Chart [ "title", Atom.Text "New" ] element.Kids) |> ignore
+    run plot settled 200 |> ignore
+    check "element live: an edit of the element is drawn" (match plot.Plotter.Plan with ValueSome p -> p.Head.Title = "New" | ValueNone -> false)
+
 let run' () : int =
     failures <- 0
     count <- 0
@@ -234,6 +313,8 @@ let run' () : int =
     legendTests ()
     resizeTests ()
     kindsTests ()
+    chartElementTests ()
+    liveElementTests ()
     printfn "%d checks, %d failed" count failures
     failures
 

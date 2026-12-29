@@ -148,6 +148,27 @@ A chart of a `Spec` is one of many things that lay themselves out as marks. A `F
   scene graph's own caching (`Memo`) is where to look.
 - The legend is drawn, and its clicks are reported; which series are off is the application's state (`View.Hidden`).
 
+## A chart in a document
+
+A chart that is part of a document is data in its tree (`FSharp.Wasm.Info`, `docs/document-model.md` of fsharp-wasm-core): an element `chart` with `series`, `axis` and `note` children that
+**names** its data.  `ChartElement`, in `FSharp.Graphics.Charts.Live`, reads it into a `Spec`; who holds the data resolves the names, so it may be a sheet, a table or a column of the document.
+
+```
+chart    of="plot" title subtitle stacking horizontal legend hole start sweep
+  series title kind x="#data!A2:A13" y="#data!B2:B13" size totals curve group secondary labels color
+  axis   which="x|y|y2" title scale min max format="number|fixed:0..9|percent|si|date" grid zero
+  note   kind="hline|vline|band" value hi label color
+```
+
+```fsharp
+let data : ChartData = fun reference -> ...                  // Some atoms of the range, None when it leads nowhere
+let spec, problems = ChartElement.spec data element          // what can be drawn is; every fault is named
+let chart, problems = ChartElement.chart doc node data theme 720.0f 420.0f now   // a LivePlot: a changed cell animates it
+```
+
+`x` are the names of the categories, except where the chart has a scale for its x axis or the series is a scatter or a bubble: there they are numbers.  An empty cell is a gap.  `totals` marks the
+bars of a waterfall that show a total (non-zero).  `percent` shows a fraction as percent.  Style, motion and theme colours are the host's; `color="#rrggbb"` is an authored colour.
+
 ## Tests
 
 `tests/FSharp.Graphics.PlotTests`: the builder, the scales, and a layout of every kind checked against what it has to mean (a bar is as high as its value, the slices of a pie add up to the
