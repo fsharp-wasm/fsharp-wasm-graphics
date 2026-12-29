@@ -2,7 +2,8 @@
   <!-- FSharp.Graphics.Charts.Live: the charts on the data graph, one package for every chart library.  A column of a document (FSharp.Wasm.Graph) is the data of a chart, and the pyramid,
        the histogram, the spec and the scene are calcs of the engine, so a patch that appends samples costs the new samples and the pixels of the chart, a pan or a zoom costs the scene only, and
        an undo or a patch from another place moves the chart the same way.  Live.fs binds the engine of FSharp.Graphics.Charts and draws the graph of a document as a diagram; PlotLive.fs
-       binds a `Spec` of FSharp.Graphics.Plot, or any `Figure`, and animates the change.  Nothing here draws or counts, and no library below knows the graph. -->
+       binds a `Spec` of FSharp.Graphics.Plot, or any `Figure`, and animates the change; ChartElement.fs reads a chart that is part of a document (FSharp.Wasm.Info).  Nothing here draws or
+       counts, and no library below knows the graph. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>FSharp.Graphics.Charts.Live</RootNamespace>
@@ -17,11 +18,13 @@
   <ItemGroup>
     <Compile Include="Live.fs" />
     <Compile Include="PlotLive.fs" />
+    <Compile Include="ChartElement.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Graphics.Charts/FSharp.Graphics.Charts.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Diagrams/FSharp.Graphics.Diagrams.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
     <PackageReference Include="FSharp.Wasm.Graph" />
+    <PackageReference Include="FSharp.Wasm.Info" />
   </ItemGroup>
 </Project>
