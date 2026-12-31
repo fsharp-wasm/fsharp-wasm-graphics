@@ -10,7 +10,7 @@ open FSharp.Graphics.Primitives
 /// FSharp.Graphics.Host.Skia.SkiaSink; where Canvas 2D has no equivalent the approximation is noted:
 ///  - a layer applies its alpha, blend mode and blur to each draw inside it instead of compositing the group once
 ///  - layer colour matrices are ignored
-///  - images draw as the same neutral grey as the other hosts
+///  - a picture is drawn when its address is known (`Pictures`), and is grey otherwise, like on the other hosts
 module CanvasSink =
     let private blendIndex (b: Blend) : int =
         match b with
@@ -142,11 +142,15 @@ module CanvasSink =
         | DrawStroke(s, st) -> strokeGeometry s.Geometry st
         | DrawShadow(s, sh) -> shadow s.Geometry sh
         | DrawTextBatch(font, size, glyphs, color) -> text (CanvasFace.code font) size color glyphs
-        | DrawImage(_, r, opacity) ->
-            Gfx.solid 200 200 200 (int (255.0f * (min 1.0f (max 0.0f opacity))))
-            Gfx.pathBegin ()
-            Gfx.roundRect (float r.X) (float r.Y) (float r.W) (float r.H) 0.0 0.0 0.0 0.0
-            Gfx.fill ()
+        | DrawImage(id, r, opacity) ->
+            let alpha = min 1.0f (max 0.0f opacity)
+            match Pictures.source id with
+            | ValueSome source -> Gfx.image source (float r.X) (float r.Y) (float r.W) (float r.H) (float alpha)
+            | ValueNone ->
+                Gfx.solid 200 200 200 (int (255.0f * alpha))
+                Gfx.pathBegin ()
+                Gfx.roundRect (float r.X) (float r.Y) (float r.W) (float r.H) 0.0 0.0 0.0 0.0
+                Gfx.fill ()
         | PushClip r ->
             Gfx.save ()
             Gfx.clip (float r.X) (float r.Y) (float r.W) (float r.H)

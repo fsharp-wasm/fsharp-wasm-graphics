@@ -86,6 +86,18 @@ module Gfx =
     [<Import("measure", "runtime/gfx.js")>]
     let measure (s: string) (size: float) (weight: int) : float = nativeOnly
 
+    /// The natural size of the picture at an address, 0 while it is loading; the first question starts the load.
+    [<Import("imageWidth", "runtime/gfx.js")>]
+    let imageWidth (source: string) : float = nativeOnly
+    [<Import("imageHeight", "runtime/gfx.js")>]
+    let imageHeight (source: string) : float = nativeOnly
+    /// How many pictures have arrived (or failed) so far.
+    [<Import("imagesArrived", "runtime/gfx.js")>]
+    let imagesArrived () : int = nativeOnly
+    /// Draw a picture into a box; nothing while it is loading.
+    [<Import("image", "runtime/gfx.js")>]
+    let image (source: string) (x: float) (y: float) (w: float) (h: float) (alpha: float) : unit = nativeOnly
+
     [<Import("cursor", "runtime/gfx.js")>]
     let cursor (kind: int) : unit = nativeOnly
     /// Tell the page something that is not drawing: a `gfx` event on the canvas (detail = { kind, a, b }).  A module can send

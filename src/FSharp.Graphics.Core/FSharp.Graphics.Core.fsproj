@@ -12,6 +12,7 @@
 </PropertyGroup>
   <ItemGroup>
     <Compile Include="Types.fs" />
+    <Compile Include="Pictures.fs" />
     <Compile Include="Paint.fs" />
     <Compile Include="Shadow.fs" />
     <Compile Include="Stroke.fs" />
