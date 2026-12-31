@@ -13,6 +13,14 @@ module Color =
     
     let inline hexA (h: uint32) : Color =
         { R = uint8 (h >>> 24); G = uint8 (h >>> 16); B = uint8 (h >>> 8); A = uint8 h }
+
+    /// `#rrggbb` or `#rrggbbaa`, the way a document writes a colour.
+    let tryHex (s: string) : Color voption =
+        let digit (c: char) = "0123456789abcdef".IndexOf(System.Char.ToLowerInvariant c)
+        if (s.Length <> 7 && s.Length <> 9) || s.[0] <> '#' || not (String.forall (fun c -> digit c >= 0) (s.Substring 1)) then ValueNone
+        else
+            let byteAt (i: int) = uint8 (digit s.[i] * 16 + digit s.[i + 1])
+            ValueSome(rgba (byteAt 1) (byteAt 3) (byteAt 5) (if s.Length = 9 then byteAt 7 else 255uy))
     
     // Named constants
     let Black       = rgb 0uy 0uy 0uy

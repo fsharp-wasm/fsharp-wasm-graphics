@@ -10,6 +10,7 @@ from `Charts`.
 | more points than the screen has pixels: millions of samples, density maps, candles, rasters, contours | [Charts](charts.md), and its [science charts](science-charts.md) | `FSharp.Graphics.Charts` |
 | boxes and links that are the content itself, laid out in layers | `Layered` and `Diagram` of [Diagrams](science-charts.md) | `FSharp.Graphics.Diagrams` |
 | data that changes, in a document of the data graph | the binding of the library above (`Live`, `PlotLive`) | `FSharp.Graphics.Charts.Live` |
+| a chart that is part of a document somebody authors | a `chart` element, read by [`ChartElement`](plot.md#a-chart-in-a-document) | `FSharp.Graphics.Charts.Live` |
 | a chart as a part of a page of `FSharp.Gui`, in the theme's colours | `Chart` and `ChartTheme` | `FSharp.Gui.Charts` (in fsharp-wasm-gui) |
 
 **Where two could do it.** `Plot` and `Figures` share the `Figure` contract (`View -> Plan`), so animation, hover card, legend, selection and SVG export are the same in both and a page may mix
