@@ -6,6 +6,12 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+### Changed
+
+- 2027-01-01: **ticks and formats apart, and a time axis on the calendar** (#28, second slice): time ticks step by real weeks, months and years, and a label says the coarsest thing that begins
+  there ("2028", "Jul", "5 Mar", "14:00") where it said `2027-12-18`.  `Time.step` gives a `TimeStep` (unit and count) where it gave seconds; `Time.civil` is gone, `FSharp.Wasm.Data.Dates`
+  has it; `Axis.fs` is now `Ticks.fs`, the number formats are `Format.fs`.
+
 ## [0.2.8-preview] - 2027-01-01
 
 ### Added

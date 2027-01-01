@@ -3,6 +3,7 @@ module FSharp.Graphics.ChartsTests.Tests
 
 open System
 open FSharp.Math
+open FSharp.Wasm.Data
 open FSharp.Graphics.Core
 open FSharp.Graphics.Primitives
 open FSharp.Graphics.Scene
@@ -398,12 +399,25 @@ let private axisTests () =
     check "a range that is not above zero has no ticks" ((Log.ticks 0.0 10.0).Length = 0 && (Log.ticks 10.0 1.0).Length = 0)
     check "a tick is text: 1, 100, 1k, 2k, 25, 0.5, 0.01, 0.002, 1e-5" (Log.label 1.0 = "1" && Log.label 100.0 = "100" && Log.label 1000.0 = "1k" && Log.label 2000.0 = "2k" && Log.label 25.0 = "25"
                                                                           && Log.label 0.5 = "0.5" && Log.label 0.01 = "0.01" && Log.label 0.002 = "0.002" && Log.label 1.0e-5 = "1e-5")
-    check "the civil date of the epoch, of a leap day, of a day before it" (Time.civil 0L = (1970, 1, 1) && Time.civil 11016L = (2000, 2, 29) && Time.civil 19358L = (2023, 1, 1) && Time.civil -1L = (1969, 12, 31))
+    let at (y: int) (m: int) (d: int) = float (Dates.days (y, m, d)) * 86400.0
+    let every (unit: TimeUnit) (n: int) : TimeStep = { Unit = unit; Count = n }
+    let texts (lo: float) (hi: float) (count: int) = let s = Time.step lo hi count in Time.labels s (Time.values lo hi s)
     check "a time as date and time of day, UTC" (Time.format 0.0 = "1970-01-01 00:00:00" && Time.format 1704067200.0 = "2024-01-01 00:00:00" && Time.format -1.0 = "1969-12-31 23:59:59" && Time.format 951782399.0 = "2000-02-28 23:59:59")
-    check "an hour with six ticks has a step of ten minutes, the ticks are its multiples" (Time.step 0.0 3600.0 6 = 600.0 && (Time.values 0.0 3600.0 600.0).Length = 7 && (Time.values 100.0 1300.0 600.0) = [| 600.0; 1200.0 |])
-    check "a day with ticks of an hour is read as hours and minutes, a month as month and day, years as dates"
-        (Time.label 3600.0 (3600.0 * 5.0) = "05:00" && Time.label 5.0 65.0 = "00:01:05" && Time.label 86400.0 (86400.0 * 40.0) = "02-10" && Time.label 31536000.0 63072000.0 = "1972-01-01")
-    check "a range of years takes the steps of a year" (Time.step 0.0 (31536000.0 * 10.0) 5 = 31536000.0 && Time.step 0.0 0.5 5 = 1.0)
+    check "an hour with six ticks has a step of ten minutes, the ticks are its multiples" (Time.step 0.0 3600.0 6 = every TimeUnit.Minute 10 && (Time.values 0.0 3600.0 (every TimeUnit.Minute 10)).Length = 7 && (Time.values 100.0 1300.0 (every TimeUnit.Minute 10)) = [| 600.0; 1200.0 |])
+    check "months are the months of the calendar: their first days, through a February of a leap year" (Time.values (at 2028 1 15) (at 2028 4 30) (every TimeUnit.Month 1) = [| at 2028 2 1; at 2028 3 1; at 2028 4 1 |])
+    check "quarters begin in January, April, July and October" (Time.values (at 2027 2 1) (at 2028 1 1) (every TimeUnit.Month 3) = [| at 2027 4 1; at 2027 7 1; at 2027 10 1; at 2028 1 1 |])
+    check "weeks begin on Monday" (Time.values (at 2027 1 1) (at 2027 1 18) (every TimeUnit.Week 1) = [| at 2027 1 4; at 2027 1 11; at 2027 1 18 |])
+    check "years are whole calendar years, also before the epoch" (Time.values (at 1959 6 1) (at 1981 1 1) (every TimeUnit.Year 10) = [| at 1960 1 1; at 1970 1 1; at 1980 1 1 |])
+    check "a tick names the coarsest thing that begins there"
+        (texts (at 2027 1 1) (at 2030 1 1) 7 = [| "2027"; "Jul"; "2028"; "Jul"; "2029"; "Jul"; "2030" |])
+    check "without a new year in sight the first month says the year" (texts (at 2027 3 1) (at 2027 6 15) 6 = [| "Mar 2027"; "Apr"; "May"; "Jun" |])
+    check "days name the month and the day, and a new month by its name" (texts (at 2027 2 27) (at 2027 3 3) 4 = [| "27 Feb 2027"; "28 Feb"; "Mar"; "2 Mar"; "3 Mar" |])
+    check "times of day are read as hours and minutes, midnight as the day that begins"
+        (texts (at 2027 3 4 + 72000.0) (at 2027 3 5 + 14400.0) 4 = [| "20:00"; "22:00"; "5 Mar"; "02:00"; "04:00" |])
+    check "within one day the first time says which" (texts (at 2027 3 4 + 21600.0) (at 2027 3 4 + 36000.0) 4 = [| "4 Mar 06:00"; "07:00"; "08:00"; "09:00"; "10:00" |])
+    check "twelve months of a leap year are twelve ticks" (Time.step (at 2028 1 1) (at 2029 1 1) 12 = every TimeUnit.Month 1)
+    check "a range of years takes 1, 2 or 5 times a power of ten years, a range of no seconds a second"
+        (Time.step (at 2000 1 1) (at 2040 1 1) 8 = every TimeUnit.Year 5 && Time.step 0.0 (31556952.0 * 300.0) 6 = every TimeUnit.Year 50 && Time.step 0.0 0.5 5 = every TimeUnit.Second 1)
 
 let private statsTests () =
     let q (xs: float32[]) (p: float) = Stats.quantile (Stats.sorted xs xs.Length) p
