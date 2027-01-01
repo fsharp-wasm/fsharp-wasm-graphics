@@ -384,6 +384,14 @@ let private axisTests () =
     check "a log scale puts each decade the same distance on" (near (float (Log.map s 10.0)) 100.0 && near (float (Log.map s 100.0)) 200.0 && Log.map s 1000.0 = 300.0f)
     check "and takes a pixel back to the value" (near (Log.invert s 150.0f) (Math.Pow(10.0, 1.5)) && near (Log.invert s (Log.map s 37.0)) 37.0)
     check "a value that is not above zero has no place" (Single.IsNaN(Log.map s 0.0) && Single.IsNaN(Log.map s -5.0))
+
+    // the warps of FSharp.Math the charts have no name for: here so that they run as WebAssembly GC too
+    let sym = Scale.create (Warp.Symlog 1.0) -100.0 100.0 0.0f 100.0f
+    check "symlog has a place for zero and goes back" (Scale.map sym 0.0 = 50.0f && near (Scale.invert sym (Scale.map sym -40.0)) -40.0)
+    let root = Scale.create (Warp.Power 0.5) 0.0 100.0 0.0f 10.0f
+    check "a power warp bends" (near (float (Scale.map root 25.0)) 5.0 && near (Scale.invert root 5.0f) 25.0)
+    let struct (at, len) = Scale.span (Scale.create Warp.Log 1.0 1000.0 0.0f 300.0f) 100.0 10.0
+    check "a box on a log axis, whichever end is named first" (near (float at) 100.0 && near (float len) 100.0)
     let t = Log.ticks 1.0 100.0
     check "two decades have the 1, 2 and 5 of each as ticks, the powers of ten major" (t |> Array.map fst = [| 1.0; 2.0; 5.0; 10.0; 20.0; 50.0; 100.0 |] && t |> Array.filter snd |> Array.map fst = [| 1.0; 10.0; 100.0 |])
     check "six decades have only the powers of ten" (let ticks = Log.ticks 1.0e-3 1.0e3 in ticks.Length = 7 && ticks |> Array.forall snd)

@@ -1,27 +1,14 @@
 namespace FSharp.Graphics.Charts
 
 open System
+open FSharp.Math
 
-/// A linear map between a domain (data units; a double, because sample numbers and timestamps do not fit a float32) and a range (pixels).
-type Linear = { D0: float; D1: float; R0: float32; R1: float32 }
-
+/// A linear scale of FSharp.Math, under the name the charts' callers know.
 module Linear =
-    let create (d0: float) (d1: float) (r0: float32) (r1: float32) : Linear = { D0 = d0; D1 = d1; R0 = r0; R1 = r1 }
-
-    /// The pixel of a value.  A domain of no extent maps to the middle of the range, never to NaN.
-    let map (s: Linear) (d: float) : float32 =
-        let span = s.D1 - s.D0
-        if span = 0.0 then (s.R0 + s.R1) * 0.5f else s.R0 + float32 ((d - s.D0) / span) * (s.R1 - s.R0)
-
-    /// The value under a pixel.
-    let invert (s: Linear) (px: float32) : float =
-        let span = s.R1 - s.R0
-        if span = 0.0f then s.D0 else s.D0 + float ((px - s.R0) / span) * (s.D1 - s.D0)
-
-    /// Domain units per pixel.
-    let perPixel (s: Linear) : float =
-        let px = abs (float (s.R1 - s.R0))
-        if px = 0.0 then 0.0 else abs (s.D1 - s.D0) / px
+    let create (d0: float) (d1: float) (r0: float32) (r1: float32) : Scale = Scale.create Warp.Linear d0 d1 r0 r1
+    let map (s: Scale) (d: float) : float32 = Scale.map s d
+    let invert (s: Scale) (px: float32) : float = Scale.invert s px
+    let perPixel (s: Scale) : float = Scale.perPixel s
 
 /// Which part of the data a chart shows, and how a wheel and a drag change it: all pure, so a test can drive them.
 module Domain =

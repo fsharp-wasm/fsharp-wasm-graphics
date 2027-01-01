@@ -1,26 +1,13 @@
 namespace FSharp.Graphics.Charts
 
 open System
+open FSharp.Math
 
-/// A logarithmic scale: the data between D0 and D1 (both above zero) on the pixels between R0 and R1.  A value that is not above zero has no place on it: `map` gives NaN.
-type Log = { D0: float; D1: float; R0: float32; R1: float32 }
-
+/// A logarithmic scale of FSharp.Math and the ticks of it.  A value that is not above zero has no place on it: `map` gives NaN.
 module Log =
-    let create (d0: float) (d1: float) (r0: float32) (r1: float32) : Log = { D0 = d0; D1 = d1; R0 = r0; R1 = r1 }
-
-    let map (s: Log) (d: float) : float32 =
-        if not (d > 0.0) || not (s.D0 > 0.0) || not (s.D1 > 0.0) then float32 nan
-        else
-            let a = Math.Log10 s.D0
-            let b = Math.Log10 s.D1
-            let t = if b = a then 0.5 else (Math.Log10 d - a) / (b - a)
-            s.R0 + float32 t * (s.R1 - s.R0)
-
-    let invert (s: Log) (px: float32) : float =
-        let a = Math.Log10 s.D0
-        let b = Math.Log10 s.D1
-        let t = if s.R1 = s.R0 then 0.5 else float (px - s.R0) / float (s.R1 - s.R0)
-        Math.Pow(10.0, a + t * (b - a))
+    let create (d0: float) (d1: float) (r0: float32) (r1: float32) : Scale = Scale.create Warp.Log d0 d1 r0 r1
+    let map (s: Scale) (d: float) : float32 = Scale.map s d
+    let invert (s: Scale) (px: float32) : float = Scale.invert s px
 
     /// The ticks of [lo, hi] (above zero): every power of ten is a major tick; when the range covers fewer than three decades the 2 and 5 times a power are minor ones.
     let ticks (lo: float) (hi: float) : (float * bool)[] =
