@@ -4,6 +4,8 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2027-01-01: **one scale below the layout** (#28, first slice): `Scale` and `Warp` (linear, log, symlog, power) in `FSharp.Math`: data to pixels and back, and the stretch of pixels between two
+  values for a box.  `Linear` and `Log` of `FSharp.Graphics.Charts` and the axes of `Plot` compute with it; their records are gone, code that names the types `Linear` or `Log` names `Scale`.
 - 2026-12-31: **pictures on the canvas and in SVG** (fsharp-wasm-core#41, step 1): `IPictures` in `FSharp.Graphics.Core`, drawn by the canvas host once a picture has arrived; needs the
   glue of `@fsharp-wasm/runtime` 0.2.8-preview or later.
 - 2026-12-29: **a chart as data in a document** (fsharp-wasm-core#41, step 5): `ChartElement` of `FSharp.Graphics.Charts.Live` reads a `chart` element into a `Spec`, its data by reference, so that a changed cell redraws it; `Color.tryHex` reads `#rrggbb`.

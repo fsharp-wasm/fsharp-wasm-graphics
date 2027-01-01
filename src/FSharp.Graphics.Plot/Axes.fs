@@ -16,10 +16,11 @@ type Space =
       Domains: float[] }
 
 module Space =
+    /// Where a value lies on its domain.  A log axis falls back to linear over a domain that has no logarithm, and puts what is not above zero (the foot of a bar) at its start.
     let private norm (scale: AxisScale) (lo: float) (hi: float) (v: float) : float =
         match scale with
-        | LogScale when lo > 0.0 && hi > 0.0 && lo <> hi -> if v <= 0.0 then 0.0 else (Math.Log10 v - Math.Log10 lo) / (Math.Log10 hi - Math.Log10 lo)
-        | _ -> if hi = lo then 0.5 else (v - lo) / (hi - lo)
+        | LogScale when lo > 0.0 && hi > 0.0 && lo <> hi -> if v <= 0.0 then 0.0 else Warp.fraction Warp.Log lo hi v
+        | _ -> Warp.fraction Warp.Linear lo hi v
 
     /// The pixel of a value along axis `a`: across the plot for the category axis (or x), up the plot for the values (across it when the chart is horizontal).
     let along (s: Space) (a: int) (v: float) : float32 =

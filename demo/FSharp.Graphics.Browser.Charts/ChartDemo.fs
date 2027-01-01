@@ -148,7 +148,7 @@ type ScatterChart() =
     let n = 5000000
     let colors = Heatmap.ramp 24
     let mutable grid : DensityGrid option = None
-    let mutable cached : (Linear * Linear * Rect * int * Scene) option = None
+    let mutable cached : (Scale * Scale * Rect * int * Scene) option = None
     interface IChart with
         member _.Id = "scatter"
         member _.Title = "Five million points"

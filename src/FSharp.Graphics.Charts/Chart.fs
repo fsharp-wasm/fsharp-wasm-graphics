@@ -44,7 +44,7 @@ module Theme =
           Up = hex 0x0AAC23; Down = hex 0xDC3C3D; Tip = hex 0xFFFFFF; TextPx = 12.0f }
 
 /// The drawing of one chart: the plot rectangle inside the margins, and the scales that map data to it.
-type Frame = { Size: Vec2; Plot: Rect; X: Linear; Y: Linear }
+type Frame = { Size: Vec2; Plot: Rect; X: Scale; Y: Scale }
 
 module Frame =
     /// A plot inside margins (left, top, right, bottom) of a chart of this size, showing [x0, x1] x [y0, y1]: y grows upwards.  The plot sits on whole pixels, so grid lines and the cells of
