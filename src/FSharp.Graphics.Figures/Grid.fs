@@ -2,6 +2,7 @@ namespace FSharp.Graphics.Figures
 
 open System
 open FSharp.Math
+open FSharp.Wasm.Data
 open FSharp.Graphics.Core
 open FSharp.Graphics.Primitives
 open FSharp.Graphics.Charts
@@ -61,7 +62,7 @@ module Grid =
         let range = Kit.extent (Seq.truncate n values)
         let dated =
             Array.init n (fun i ->
-                let y, m, d = Time.civil (int64 days.[i])
+                let y, m, d = Dates.civil days.[i]
                 (days.[i], values.[i], y, m, d))
         let years = dated |> Array.map (fun (_, _, y, _, _) -> y) |> Array.distinct |> Array.sort
         let says = "Calendar of " + string n + " days, values from " + Fmt.value (fst range) + " to " + Fmt.value (snd range)

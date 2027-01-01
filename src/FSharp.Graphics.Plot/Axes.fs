@@ -63,7 +63,8 @@ module Axes =
             else [||]
         | TimeScale ->
             let step = Time.step lo hi count
-            Time.values lo hi step |> Array.map (fun v -> { Value = v; Text = Time.label step v; Major = true })
+            let values = Time.values lo hi step
+            Array.map2 (fun v text -> { Value = v; Text = text; Major = true }) values (Time.labels step values)
         | LinearScale ->
             let step = Ticks.step lo hi count
             Ticks.values lo hi step
