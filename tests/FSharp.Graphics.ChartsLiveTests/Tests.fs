@@ -9,6 +9,8 @@ open FSharp.Graphics.Scene
 open FSharp.Graphics.Charts
 open FSharp.Graphics.Charts.Live
 open FSharp.Graphics.Diagrams
+open FSharp.Graphics.Plot
+open FSharp.Graphics.Plot.Live
 
 let mutable private failures = 0
 let mutable private count = 0
@@ -102,6 +104,29 @@ let private chartTests () =
     let s2 = Live.samples d node "y"
     append d node (numbers 3 10) |> ignore
     check "chart: two charts on one column follow it, each with a state of its own" (s.Peek.Count = 3010 && s2.Peek.Count = 3010 && not (obj.ReferenceEquals(s.Peek, s2.Peek)))
+
+let private boardTests () =
+    let th = Theme.light (FontId 0UL)
+    let board = ChartBoard()
+    let bars (ys: float list) = Plot.create |> Plot.categories [ "a"; "b"; "c" ] |> Plot.bars "x" ys
+    let gappy () = bars [ 1.0; nan; 3.0 ]
+    let show (spec: Spec) = board.Scene("k", spec, th, 400.0f, 300.0f)
+    check "board: a chart is not there before it is shown" (board.Chart("k").IsNone)
+    show (gappy ()) |> ignore
+    check "board: a chart grows in when it is first shown" (board.Advance 10.0f && board.Chart("k").IsSome)
+    board.Advance 100000.0f |> ignore
+    check "board: at rest nothing is due" (not (board.Advance 100016.0f))
+    let first = show (gappy ())
+    check "board: the same numbers, gaps and all, built anew are the same scene" (obj.ReferenceEquals(first, show (gappy ())) && not (board.Advance 100032.0f))
+    // everything a spec says counts: each of these is another chart.  From numbers without a gap, so that only what is changed can make the difference
+    let full () = bars [ 1.0; 2.0; 3.0 ]
+    let differs (spec: Spec) =
+        let before = show (full ())
+        not (obj.ReferenceEquals(before, show spec))
+    check "board: other numbers are another chart" (differs (bars [ 1.0; 2.0; 4.0 ]))
+    check "board: so is a subtitle" (differs { full () with Subtitle = "in thousands" })
+    check "board: a scale of an axis" (differs { full () with Y = { Spec.empty.Y with Scale = LogScale } })
+    check "board: stacking and the legend's place" (differs { full () with Stacking = Stacked } && differs { full () with Legend = LegendRight })
 
 let private historyTests () =
     let (d, node) = series ()
@@ -227,6 +252,7 @@ let private graphTests () =
 let run () : int =
     samplesTests ()
     chartTests ()
+    boardTests ()
     historyTests ()
     remoteTests ()
     statsTests ()

@@ -17,6 +17,8 @@ All notable changes to this repository are documented here (newest first).
 - 2027-01-02: **a sequence on a category axis stays level** (#34): since 0.2.12 quarters on a phone were slanted and took a third of the plot's height.  Periods and numbers
   (`Axis.sequence`: "Q1 2027", "Jan 2027", "FY 2026", "12", months and days in English) are now written level, one in several; other names slant as before.  `AxisSpec.Sequence`
   says it where the names do not (`Some true`, `Some false`).
+- 2027-01-02: **`ChartBoard`** (#28) in `FSharp.Graphics.Charts.Live`: the keyed charts of a page that is built anew from its model, animated when their numbers change.  It was the `Board` of the
+  accounting forecast; it now notices a change of anything a spec says (axes, stacking, legend, subtitle, …), and a series with gaps no longer counts as changed on every build.
 
 ### Changed
 

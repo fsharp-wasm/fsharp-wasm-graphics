@@ -18,6 +18,7 @@
   <ItemGroup>
     <Compile Include="Live.fs" />
     <Compile Include="PlotLive.fs" />
+    <Compile Include="Board.fs" />
     <Compile Include="ChartElement.fs" />
   </ItemGroup>
   <ItemGroup>
