@@ -310,7 +310,7 @@ let private sceneTests () =
     // the crosshair and the legend and the description make scenes
     check "a crosshair has its lines, marks and card" (shapes (Parts.crosshair th frame 200.0f 100.0f [ (200.0f, 100.0f, th.Palette.[0]) ] [ ("x 5", th.Text) ]) >= 5)
     check "a legend has a swatch per item" (shapes (Parts.legend th 0.0f 0.0f [ ("a", th.Palette.[0]); ("b", th.Palette.[1]) ]) = 2)
-    check "axes have a grid" (shapes (Parts.axes th frame (fun s v -> Format.tick s v) (fun s v -> Format.tick s v)) >= 10)
+    check "axes have a grid" (shapes (Axis.frame Axis.estimate th frame (fun s v -> Format.tick s v) (fun s v -> Format.tick s v)) >= 10)
     match Parts.describe "c" "Chart" "A line" Empty with
     | Semantic(sem, _) -> check "the chart is an image with a name and a description" (sem.Role = Role.Image && sem.Name = "Chart" && sem.Description = "A line")
     | _ -> check "the chart is described" false
@@ -401,6 +401,18 @@ let private labelTests () =
     let plot = Rect.create 40.0f 10.0f 200.0f 100.0f
     let shapesOf (every: int) (grid: bool) = shapes (Axis.scene Axis.estimate th plot Axis.Side.Bottom grid { Slanted = false; Every = every } 40.0f marks)
     check "a grid line for every mark, whatever is written" (shapesOf 3 true = 9 && shapesOf 3 false = 0)
+    // names under bars: slanted only as far as the room below the plot takes
+    let words (room: float32) =
+        let rec walk (turned: bool) (s: Scene) : (bool * string) list =
+            match s with
+            | Scene.Text(t, _) -> [ (turned, t) ]
+            | Group cs -> cs |> List.collect (walk turned)
+            | Transform(m, c) -> walk (turned || m.M12 <> 0.0f) c
+            | Clip(_, c) -> walk turned c
+            | _ -> []
+        walk false (Axis.names Axis.estimate th (Rect.create 0.0f 0.0f 360.0f 100.0f) room 30.0f (Array.init 12 (fun i -> "Department " + string i)))
+    check "names with room below are all written, slanted" ((words 120.0f).Length = 12 && words 120.0f |> List.forall fst)
+    check "without that room they stay level, one in several" ((words 30.0f).Length = 3 && words 30.0f |> List.forall (fst >> not))
 
 let private axisTests () =
     let s = Log.create 1.0 1000.0 0.0f 300.0f

@@ -70,6 +70,12 @@ module Axis =
         let flat = th.TextPx * 2.4f
         if s.Slanted then max flat ((min longest widest + th.TextPx * 1.4f) * 0.7072f + 10.0f) else flat
 
+    /// How numbers along a horizontal edge `extent` long stand: level, one in several where the closest two of them would meet.
+    let numbers (engine: ITextEngine) (th: Theme) (extent: float32) (marks: Mark[]) : Setting =
+        let labelled = marks |> Array.filter (fun m -> m.Text <> "")
+        let slot = if labelled.Length < 2 then extent else Array.init (labelled.Length - 1) (fun i -> abs (labelled.[i + 1].At - labelled.[i].At)) |> Array.min
+        setting th false slot (widest engine th (labelled |> Array.map (fun m -> m.Text)))
+
     /// The grid lines (across the plot, when `grid`) and the labels of the marks on one side of `plot`.  `box` is the room of one label: its width below or above the plot, and the
     /// least width beside it.  Marks with a text are counted for `Setting.Every`.
     let scene (engine: ITextEngine) (th: Theme) (plot: Rect) (side: Side) (grid: bool) (s: Setting) (box: float32) (marks: Mark[]) : Scene =
@@ -100,3 +106,28 @@ module Axis =
                                    | Side.Bottom -> along (plot.Y + plot.H + 6.0f) m.At m.Text
                                    | Side.Top -> along (plot.Y - th.TextPx * 1.8f) m.At m.Text)
                         labelled <- labelled + 1 ]
+
+    /// The names of the slots along the bottom of `plot`, one every `slot` pixels from its left edge.  `room` is what is free below the plot (`depth` says what a setting takes): where
+    /// level names would meet they are slanted if that fits in it, else one in several is written.
+    let names (engine: ITextEngine) (th: Theme) (plot: Rect) (room: float32) (slot: float32) (texts: string[]) : Scene =
+        let widest = widest engine th texts
+        let s = setting th (depth th { Slanted = true; Every = 1 } widest <= room) slot widest
+        let marks = texts |> Array.mapi (fun i text -> { At = plot.X + slot * (float32 i + 0.5f); Text = text; Major = true })
+        scene engine th plot Side.Bottom false s (slot * float32 (if s.Slanted then 1 else s.Every)) marks
+
+    /// The background of a plot, its grid, its tick labels and its two axes, for a chart whose both scales are numbers.  `xLabel` and `yLabel` are given the step and the value.
+    let frame (engine: ITextEngine) (th: Theme) (f: Frame) (xLabel: float -> float -> string) (yLabel: float -> float -> string) : Scene =
+        let p = f.Plot
+        let marks (scale: Scale) (length: float32) (apart: float32) (label: float -> float -> string) : Mark[] =
+            let step = Ticks.step scale.D0 scale.D1 (max 2 (int (length / apart)))
+            Ticks.values scale.D0 scale.D1 step |> Array.map (fun v -> { At = Scale.map scale v; Text = label step v; Major = true })
+        let xs = marks f.X p.W 96.0f xLabel
+        let ys = marks f.Y p.H 44.0f yLabel
+        let lines (side: Side) (marks: Mark[]) = scene engine th p side true level 0.0f (marks |> Array.map (fun m -> { m with At = MathF.Round m.At; Text = "" }))
+        Group [ Parts.box p.X p.Y p.W p.H th.Plot
+                lines Side.Bottom xs
+                lines Side.Left ys
+                Parts.box p.X (p.Y + p.H) p.W 1.0f th.Axis
+                Parts.box p.X p.Y 1.0f p.H th.Axis
+                scene engine th p Side.Bottom false (numbers engine th p.W xs) 80.0f xs
+                scene engine th p Side.Left false level 68.0f ys ]

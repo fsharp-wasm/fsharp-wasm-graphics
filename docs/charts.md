@@ -35,7 +35,7 @@ let series = { Name = "sensor"; Color = theme.Palette.[0]; Width = 1.6f; Fill = 
 let frame = Frame.create width height 76.0f 62.0f 20.0f 36.0f (0.0, float n) (Line.yRange [ series ] (0.0, float n) 0.08)
 
 let scene =
-    Group [ Parts.axes theme frame (fun step v -> Format.tick step v) (fun step v -> Format.tick step v)
+    Group [ Axis.frame Axis.estimate theme frame (fun step v -> Format.tick step v) (fun step v -> Format.tick step v)
             Line.scene frame series
             Parts.legend theme 76.0f 12.0f [ ("sensor", series.Color) ] ]
 ```

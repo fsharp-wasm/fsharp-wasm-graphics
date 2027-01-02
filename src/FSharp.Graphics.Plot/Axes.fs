@@ -112,12 +112,7 @@ module Axes =
         let ts = ticks s.Scales.[a] s.Domains.[2 * a] s.Domains.[2 * a + 1] count format
         let marks = ts |> Array.map (fun t -> ({ At = MathF.Round(Space.along s a t.Value); Text = t.Text; Major = t.Major } : Axis.Mark))
         // along a horizontal edge labels can be wider than their ticks are apart: then one in several is written
-        let setting =
-            if not across then Axis.level
-            else
-                let labelled = marks |> Array.filter (fun m -> m.Text <> "")
-                let slot = if labelled.Length < 2 then p.W else Array.init (labelled.Length - 1) (fun i -> abs (labelled.[i + 1].At - labelled.[i].At)) |> Array.min
-                Axis.setting th false slot (Axis.widest engine th (labelled |> Array.map (fun m -> m.Text)))
+        let setting = if across then Axis.numbers engine th p.W marks else Axis.level
         Axis.scene engine th p side grid setting (if across then 80.0f else 76.0f) marks
 
     /// Names of the categories along the category axis: slanted when level they would run into each other, thinned when even that does not do.
