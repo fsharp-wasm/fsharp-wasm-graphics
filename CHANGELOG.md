@@ -6,6 +6,8 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+## [0.2.13-preview] - 2027-01-02
+
 ### Added
 
 - 2027-01-02: **`Ease`** (#29, first slice of the one clock) in `FSharp.Graphics.Scene`: a value on its way to a target, for a sheet that opens and a tree that unfolds.  It is pure,
