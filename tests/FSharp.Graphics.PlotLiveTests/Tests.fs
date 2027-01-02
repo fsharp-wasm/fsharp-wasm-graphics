@@ -301,6 +301,33 @@ let private liveElementTests () =
     run plot settled 200 |> ignore
     check "element live: an edit of the element is drawn" (match plot.Plotter.Plan with ValueSome p -> p.Head.Title = "New" | ValueNone -> false)
 
+let private easeTests () =
+    let t = { Transition.linear 100 with Easing = Linear }
+    let steps (target: float32) (times: float32 list) (e: Ease) = times |> List.fold (fun e now -> Ease.towards t target now e) e
+    let scene = Group []
+    let still (e: Ease) = match Ease.frames e scene with Animated _ -> false | _ -> true
+    let near (a: float32) (b: float32) = abs (a - b) < 0.01f
+    let rest = Ease.still 0.0f
+    check "ease: at rest it has its value and asks for no frame" (Ease.value rest = 0.0f && still rest)
+    // the page stood still: the first step after the target changed counts nothing, the next ones the time that passed
+    let started = Ease.towards t 1.0f 5000.0f rest
+    let half = steps 1.0f [ 5025.0f; 5050.0f ] started
+    check "ease: it starts where it was, however late the first frame comes" (Ease.value started = 0.0f)
+    check "ease: half of the time, half of the way" (near (Ease.value half) 0.5f)
+    check "ease: a host draws until it has arrived, then no more"
+        (match Ease.frames half scene with
+         | Animated(a, _) as s -> not (Timeline.isDone a 5099.0f) && Timeline.isDone a 5100.0f && SceneCombinators.isAnimating 5050.0f s
+         | _ -> false)
+    let there = steps 1.0f [ 5075.0f; 5100.0f ] half
+    check "ease: arrived is the target itself" (Ease.isDone there && Ease.value there = 1.0f && still there)
+    let back = Ease.towards t 0.0f 5050.0f half
+    check "ease: turning back starts from where it is" (near (Ease.value back) 0.5f && near (Ease.value (Ease.towards t 0.0f 5075.0f back)) 0.375f)
+    check "ease: a gap in the frames counts as one step, not as the whole motion" (near (Ease.value (Ease.towards t 1.0f 9000.0f started)) 0.5f)
+    check "ease: a clock that started again does not run it backwards" (near (Ease.value (Ease.towards t 1.0f 10.0f half)) 0.5f)
+    check "ease: finished skips to the end" (Ease.value (Ease.finish half) = 1.0f)
+    let atOnce = Ease.towards (Transition.linear 0) 1.0f 5000.0f rest
+    check "ease: a transition of no duration arrives at once" (Ease.isDone atOnce && Ease.value atOnce = 1.0f)
+
 let run' () : int =
     failures <- 0
     count <- 0
@@ -315,6 +342,7 @@ let run' () : int =
     kindsTests ()
     chartElementTests ()
     liveElementTests ()
+    easeTests ()
     printfn "%d checks, %d failed" count failures
     failures
 

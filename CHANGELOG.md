@@ -8,6 +8,9 @@ All notable changes to this repository are documented here (newest first).
 
 ### Added
 
+- 2027-01-02: **`Ease`** (#29, first slice of the one clock) in `FSharp.Graphics.Scene`: a value on its way to a target, for a sheet that opens and a tree that unfolds.  It is pure,
+  stepped with `ui.Time` where the scene is built, turns back midway without a jump, counts at most 50 ms a step (an idle page does not skip the motion that starts), and asks a host
+  for frames only until it has arrived.  The easing is `Timeline`'s, not a second one.
 - 2027-01-02: **`Semantics.Scopes`**: the ids below such an element are its own, the tree names them `<Id>/<their id>` (`SemanticTree.walk` and `collect`), so that
   an area can host another program without its ids meeting those around it (fsharp-wasm-gui#20). Measured with 503 elements, 375 of them in three areas inside one
   another: a walk takes 66 µs instead of 49 µs under .NET and 80 µs instead of 59 µs as WebAssembly GC (Node 22).
