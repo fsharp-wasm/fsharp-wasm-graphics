@@ -23,6 +23,8 @@
     <Compile Include="Colormap.fs" />
     <Compile Include="Stats.fs" />
     <Compile Include="Geometry.fs" />
+    <Compile Include="Parts.fs" />
+    <Compile Include="Axis.fs" />
     <Compile Include="Chart.fs" />
     <Compile Include="Science.fs" />
     <Compile Include="Instruments.fs" />

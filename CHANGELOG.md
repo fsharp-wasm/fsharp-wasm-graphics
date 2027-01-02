@@ -8,6 +8,13 @@ All notable changes to this repository are documented here (newest first).
 
 ### Changed
 
+- 2027-01-02: **axis labels that keep apart** (#28, third slice): `Axis` in `FSharp.Graphics.Charts` measures the labels of an axis and writes them level, slanted by 45 degrees, or one in several,
+  and says the room they take; the axes of `Plot` and the charts of `Figures` are drawn by it.  Names that do not fit level are slanted where every second or more was left out before; long ones
+  are cut in the middle; rows lower than a line of text no longer write their names over each other.  `View` takes the host's `Text` engine (`{ view with Text = engine }`); without one a glyph
+  counts as 0.58 of the text size.  `Axes.margins` and `Axes.chrome` take the engine first, `margins` the width of the chart last.  The charts of the `Charts` library are drawn by it too:
+  `Parts.axes` is now `Axis.frame` (engine first), the names under `Bars` and `BoxPlot` slant where the margin below takes that and are thinned where not, `ColorBar` numbers its side with it.
+  `Theme`, `Frame` and `Parts` are in `Parts.fs`.
+
 - 2027-01-01: **ticks and formats apart, and a time axis on the calendar** (#28, second slice): time ticks step by real weeks, months and years, and a label says the coarsest thing that begins
   there ("2028", "Jul", "5 Mar", "14:00") where it said `2027-12-18`.  `Time.step` gives a `TimeStep` (unit and count) where it gave seconds; `Time.civil` is gone, `FSharp.Wasm.Data.Dates`
   has it; `Axis.fs` is now `Ticks.fs`, the number formats are `Format.fs`.

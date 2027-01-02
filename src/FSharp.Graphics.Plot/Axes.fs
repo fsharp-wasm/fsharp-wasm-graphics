@@ -74,7 +74,7 @@ module Axes =
     /// The width of a text at a size: an estimate that errs on the wide side, because a box that is too narrow wraps its text and loses the end of it.
     let textWidthAt (size: float32) (s: string) : float32 = float32 s.Length * size * 0.6f
 
-    let textWidth (th: Theme) (s: string) : float32 = float32 s.Length * th.TextPx * 0.58f
+    let textWidth (th: Theme) (s: string) : float32 = Axis.width Axis.estimate th s
 
     /// The nicest domain around [lo, hi]: its ends are ticks.
     let nice (scale: AxisScale) (lo: float) (hi: float) (count: int) : float * float =
@@ -92,56 +92,46 @@ module Axes =
                 (Math.Floor(lo / step + 1.0e-9) * step, Math.Ceiling(hi / step - 1.0e-9) * step)
 
     /// A label that fits in `px` pixels: cut and ended by an ellipsis.
-    let fit (th: Theme) (px: float32) (s: string) : string =
-        let room = int (px / (th.TextPx * 0.58f))
-        if s.Length <= room then s elif room <= 1 then "" else s.Substring(0, room - 1) + "…"
+    let fit (th: Theme) (px: float32) (s: string) : string = Axis.fit Axis.estimate th px s
 
-    let private hairline (x: float32) (y: float32) (w: float32) (h: float32) (c: Color) : Scene = Parts.box x y w h c
-
-    /// The width the names of horizontal bars get beside them: what the longest needs, within reason.  The margin and the labels both ask here.  `textWidth` is the mean of
+    /// The width the names of horizontal bars get beside them: what the longest needs, within reason.  The margin and the labels both ask here.  The estimate is the mean of
     /// the letters, and a name of wide ones ("Numeracy") needs more: a label that is a little too narrow breaks and loses its end.
-    let private categoryRoom (th: Theme) (cats: string[]) : float32 =
-        cats |> Array.fold (fun m c -> max m (min 160.0f (textWidth th c * 1.2f + 4.0f))) 0.0f
+    let private categoryRoom (engine: ITextEngine) (th: Theme) (cats: string[]) : float32 =
+        cats |> Array.fold (fun m c -> max m (min 160.0f (Axis.width engine th c * 1.2f + 4.0f))) 0.0f
 
-    /// The tick labels and grid lines of axis `a`: its place is `side`: 0 left, 1 right, 2 bottom, 3 top.
-    let private tickAxis (th: Theme) (s: Space) (a: int) (side: int) (grid: bool) (format: (float -> float -> string) option) : Scene =
+    /// How the names below a plot of width `w` stand: level, slanted, or one in several.
+    let private categorySetting (engine: ITextEngine) (th: Theme) (w: float32) (cats: string[]) : Axis.Setting * float32 =
+        let widest = Axis.widest engine th cats
+        Axis.setting th true (w / float32 (max 1 cats.Length)) widest, widest
+
+    /// The tick labels and grid lines of axis `a` on one side of the plot.
+    let private tickAxis (engine: ITextEngine) (th: Theme) (s: Space) (a: int) (side: Axis.Side) (grid: bool) (format: (float -> float -> string) option) : Scene =
         let p = s.Plot
-        let lo = s.Domains.[2 * a]
-        let hi = s.Domains.[2 * a + 1]
-        let vertical = side >= 2
-        let count = max 2 (int ((if vertical then p.W / 96.0f else p.H / 44.0f)))
-        let ts = ticks s.Scales.[a] lo hi count format
-        Group [ for t in ts do
-                    let px = MathF.Round(Space.along s a t.Value)
-                    if grid then
-                        yield (if vertical then hairline px p.Y 1.0f p.H (if t.Major then th.Grid else Color.withAlpha 0.4f th.Grid)
-                               else hairline p.X px p.W 1.0f (if t.Major then th.Grid else Color.withAlpha 0.4f th.Grid))
-                    if t.Text <> "" then
-                        yield (match side with
-                               | 0 -> Parts.text th th.TextPx th.Muted TextAlign.Right (p.X - 84.0f) (px - th.TextPx * 0.8f) 76.0f t.Text
-                               | 1 -> Parts.text th th.TextPx th.Muted TextAlign.Left (p.X + p.W + 8.0f) (px - th.TextPx * 0.8f) 76.0f t.Text
-                               | 2 -> Parts.text th th.TextPx th.Muted TextAlign.Center (px - 40.0f) (p.Y + p.H + 6.0f) 80.0f t.Text
-                               | _ -> Parts.text th th.TextPx th.Muted TextAlign.Center (px - 40.0f) (p.Y - th.TextPx * 1.8f) 80.0f t.Text) ]
+        let across = side = Axis.Side.Bottom || side = Axis.Side.Top
+        let count = max 2 (int ((if across then p.W / 96.0f else p.H / 44.0f)))
+        let ts = ticks s.Scales.[a] s.Domains.[2 * a] s.Domains.[2 * a + 1] count format
+        let marks = ts |> Array.map (fun t -> ({ At = MathF.Round(Space.along s a t.Value); Text = t.Text; Major = t.Major } : Axis.Mark))
+        // along a horizontal edge labels can be wider than their ticks are apart: then one in several is written
+        let setting = if across then Axis.numbers engine th p.W marks else Axis.level
+        Axis.scene engine th p side grid setting (if across then 80.0f else 76.0f) marks
 
-    /// Names of the categories along the category axis, thinned when they would run into each other.
-    let private categoryAxis (th: Theme) (s: Space) (cats: string[]) : Scene =
+    /// Names of the categories along the category axis: slanted when level they would run into each other, thinned when even that does not do.
+    let private categoryAxis (engine: ITextEngine) (th: Theme) (s: Space) (cats: string[]) : Scene =
         let p = s.Plot
         let n = cats.Length
         if n = 0 then Empty
         else
             let band = Space.band s
+            let marks = cats |> Array.mapi (fun i c -> ({ At = Space.along s 0 (float i + 0.5); Text = c; Major = true } : Axis.Mark))
             if s.Horizontal then
-                let room = categoryRoom th cats
-                Group [ for i in 0 .. n - 1 ->
-                            let y = Space.along s 0 (float i + 0.5)
-                            Parts.text th th.TextPx th.Muted TextAlign.Right (p.X - room - 8.0f) (y - th.TextPx * 0.8f) room (fit th room cats.[i]) ]
+                let room = categoryRoom engine th cats
+                // rows lower than a line of text: one name in several
+                let every = max 1 (int (MathF.Ceiling(th.TextPx * 1.1f / max 1.0f band)))
+                Group [ for i in 0 .. every .. n - 1 ->
+                            Parts.text th th.TextPx th.Muted TextAlign.Right (p.X - room - 8.0f) (marks.[i].At - th.TextPx * 0.8f) room (Axis.fit engine th room cats.[i]) ]
             else
-                let widest = cats |> Array.fold (fun m c -> max m (textWidth th c)) 0.0f
-                let skip = max 1 (int (MathF.Ceiling((widest + 8.0f) / max 1.0f band)))
-                Group [ for i in 0 .. skip .. n - 1 ->
-                            let x = Space.along s 0 (float i + 0.5)
-                            let w = max 24.0f (band * float32 skip)
-                            Parts.text th th.TextPx th.Muted TextAlign.Center (x - w * 0.5f) (p.Y + p.H + 6.0f) w (fit th w cats.[i]) ]
+                let setting, _ = categorySetting engine th p.W cats
+                Axis.scene engine th p Axis.Side.Bottom false setting (max 24.0f (band * float32 setting.Every)) marks
 
     let private title (th: Theme) (s: string) (x: float32) (y: float32) (w: float32) (turn: float32) : Scene =
         if s = "" then Empty
@@ -150,16 +140,25 @@ module Axes =
             if turn = 0.0f then t else Scene.rotate turn (Vec2.create x y) t
 
     /// How much room the labels of the axes need around the plot: left, right, bottom, top.
-    let margins (th: Theme) (spec: Spec) (cats: string[]) (numericX: bool) (hasY2: bool) (domains: float[]) (scales: AxisScale[]) : float32[] =
+    let margins (engine: ITextEngine) (th: Theme) (spec: Spec) (cats: string[]) (numericX: bool) (hasY2: bool) (domains: float[]) (scales: AxisScale[]) (width: float32) : float32[] =
         let valueWidth (a: int) (fmt: (float -> float -> string) option) : float32 =
             let ts = ticks scales.[a] domains.[2 * a] domains.[2 * a + 1] 6 fmt
-            (ts |> Array.fold (fun m t -> max m (textWidth th t.Text)) 0.0f) + 16.0f
-        let catWidth = categoryRoom th cats + 16.0f
+            Axis.widest engine th (ts |> Array.map (fun t -> t.Text)) + 16.0f
+        let catWidth = categoryRoom engine th cats + 16.0f
         let left =
             (if spec.Horizontal then catWidth else valueWidth 1 spec.Y.Format)
             + (if (if spec.Horizontal then spec.X.Title else spec.Y.Title) <> "" then th.TextPx * 1.8f else 0.0f)
         let right = (if hasY2 then valueWidth 2 spec.Y2.Format + (if spec.Y2.Title <> "" then th.TextPx * 1.8f else 0.0f) else 12.0f)
-        let bottom = th.TextPx * 2.4f + (if (if spec.Horizontal then spec.Y.Title else spec.X.Title) <> "" then th.TextPx * 1.8f else 0.0f)
+        // names below: slanted ones are deeper than a line, and the first reaches out to the left of its bar
+        let left, labels =
+            if numericX || spec.Horizontal || cats.Length = 0 then left, th.TextPx * 2.4f
+            else
+                let plotWidth (left: float32) = max 40.0f (MathF.Round(width - left - right))
+                let setting, widest = categorySetting engine th (plotWidth left) cats
+                let left = max left (Axis.reach setting widest - plotWidth left / float32 cats.Length * 0.5f)
+                let setting, widest = categorySetting engine th (plotWidth left) cats
+                left, Axis.depth th setting widest
+        let bottom = labels + (if (if spec.Horizontal then spec.Y.Title else spec.X.Title) <> "" then th.TextPx * 1.8f else 0.0f)
         [| left; right; bottom; 8.0f |]
 
     /// Whether an annotation reaches into the plot. A limit beyond the axis is out of sight: painted anyway, it would lie over the labels and the legend around the plot.
@@ -175,10 +174,16 @@ module Axes =
             min a b < p.Y + p.H && max a b > p.Y
 
     /// The plot's background, its grid, the labels of its axes and the annotations: all that stands behind the marks of a cartesian chart.
-    let chrome (th: Theme) (spec: Spec) (cats: string[]) (numericX: bool) (hasY2: bool) (s: Space) : Scene =
+    let chrome (engine: ITextEngine) (th: Theme) (spec: Spec) (cats: string[]) (numericX: bool) (hasY2: bool) (s: Space) : Scene =
         let p = s.Plot
-        let valueSide = if s.Horizontal then 2 else 0
-        let secondSide = if s.Horizontal then 3 else 1
+        let valueSide = if s.Horizontal then Axis.Side.Bottom else Axis.Side.Left
+        let secondSide = if s.Horizontal then Axis.Side.Top else Axis.Side.Right
+        // the title below stands under the names, however deep they are
+        let depth =
+            if numericX || s.Horizontal || cats.Length = 0 then th.TextPx * 2.4f
+            else
+                let setting, widest = categorySetting engine th p.W cats
+                Axis.depth th setting widest
         // lying down, the values run along the bottom and the categories down the left
         let bottomTitle = if s.Horizontal then spec.Y.Title else spec.X.Title
         let leftTitle = if s.Horizontal then spec.X.Title else spec.Y.Title
@@ -195,14 +200,14 @@ module Axes =
                     let top = max p.Y (min a b)
                     Parts.box p.X top p.W (min (p.Y + p.H) (max a b) - top) (Color.withAlpha 0.16f c)
         Group [ Parts.box p.X p.Y p.W p.H th.Plot
-                (if numericX && not s.Horizontal then tickAxis th s 0 2 spec.X.Grid spec.X.Format else Empty)
-                tickAxis th s 1 valueSide spec.Y.Grid spec.Y.Format
-                (if hasY2 then tickAxis th s 2 secondSide false spec.Y2.Format else Empty)
-                (if numericX then Empty else categoryAxis th s cats)
+                (if numericX && not s.Horizontal then tickAxis engine th s 0 Axis.Side.Bottom spec.X.Grid spec.X.Format else Empty)
+                tickAxis engine th s 1 valueSide spec.Y.Grid spec.Y.Format
+                (if hasY2 then tickAxis engine th s 2 secondSide false spec.Y2.Format else Empty)
+                (if numericX then Empty else categoryAxis engine th s cats)
                 Group [ for a in spec.Annotations -> annotation a ]
                 Parts.box p.X (p.Y + p.H) p.W 1.0f th.Axis
                 Parts.box p.X p.Y 1.0f p.H th.Axis
-                title th bottomTitle (p.X + p.W * 0.5f) (p.Y + p.H + th.TextPx * 3.4f) p.W 0.0f
+                title th bottomTitle (p.X + p.W * 0.5f) (p.Y + p.H + depth + th.TextPx) p.W 0.0f
                 title th leftTitle (th.TextPx * 0.9f) (p.Y + p.H * 0.5f) p.H -90.0f ]
 
     /// The labels of the annotations, for the front of the chart: on a small backing, so that they read over a bar, and kept inside the plot.

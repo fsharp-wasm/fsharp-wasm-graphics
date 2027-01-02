@@ -118,7 +118,7 @@ module BoxPlot =
                         yield Parts.box (cx - half) q3 (half * 2.0f) (max 1.0f (q1 - q3)) (Color.withAlpha 0.55f c)
                         yield Parts.box (cx - half) (y b.Median) (half * 2.0f) 2.0f th.Text
                         for o in b.Outliers do yield Parts.dot cx (Linear.map f.Y o) 2.5f c
-                    if i < names.Length then yield Parts.text th th.TextPx th.Muted TextAlign.Center (p.X + slot * float32 i) (p.Y + p.H + 6.0f) slot names.[i] ]
+                yield Axis.names Axis.estimate th p (f.Size.Y - p.Y - p.H) slot (Array.truncate boxes.Length names) ]
 
 /// The bars of a histogram: one per bin from its lower edge to its upper, from zero up to its count.
 module HistogramBars =
@@ -203,10 +203,9 @@ module ColorBar =
         Group [ for i in 0 .. slices - 1 do
                     let t = 1.0 - (float i + 0.5) / float slices
                     yield Parts.box x (MathF.Round(y + sliceH * float32 i)) w (sliceH + 0.5f) (Colormap.at m t)
-                for v in ticks do
-                    let ty = y + h * float32 (1.0 - (if hi = lo then 0.5 else (v - lo) / (hi - lo)))
-                    yield Parts.box (x + w) (MathF.Round ty) 4.0f 1.0f th.Muted
-                    yield Parts.text th th.TextPx th.Muted TextAlign.Left (x + w + 8.0f) (ty - th.TextPx * 0.8f) 60.0f (label step v) ]
+                let marks = ticks |> Array.map (fun v -> ({ At = y + h * float32 (1.0 - (if hi = lo then 0.5 else (v - lo) / (hi - lo))); Text = label step v; Major = true } : Axis.Mark))
+                for mark in marks do yield Parts.box (x + w) (MathF.Round mark.At) 4.0f 1.0f th.Muted
+                yield Axis.scene Axis.estimate th (Rect.create x y w h) Axis.Side.Right false Axis.level 60.0f marks ]
 
 /// Contour lines of a field (the grid of `Raster`): marching squares, the segments of each level chained into polylines.
 module Contour =

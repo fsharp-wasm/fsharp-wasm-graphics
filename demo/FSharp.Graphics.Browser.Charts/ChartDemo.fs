@@ -650,7 +650,7 @@ type Demo() =
                      Parts.text theme 17.0f theme.Text TextAlign.Left left 12.0f (w * 0.6f) c.Title
                      Parts.text theme 12.0f theme.Muted TextAlign.Left left 36.0f (w - left - right) description
                      Parts.legend theme (max left (w - right - Parts.legendWidth theme legend)) 12.0f legend
-                     Parts.axes theme f (fun s v -> c.XLabel(s, v)) (fun s v -> c.YLabel(s, v))
+                     Axis.frame Axis.estimate theme f (fun s v -> c.XLabel(s, v)) (fun s v -> c.YLabel(s, v))
                      c.Plot(f, moving)
                      (match probe with
                       | Some (marks, lines) -> Parts.crosshair theme f px py marks lines

@@ -310,7 +310,7 @@ let private sceneTests () =
     // the crosshair and the legend and the description make scenes
     check "a crosshair has its lines, marks and card" (shapes (Parts.crosshair th frame 200.0f 100.0f [ (200.0f, 100.0f, th.Palette.[0]) ] [ ("x 5", th.Text) ]) >= 5)
     check "a legend has a swatch per item" (shapes (Parts.legend th 0.0f 0.0f [ ("a", th.Palette.[0]); ("b", th.Palette.[1]) ]) = 2)
-    check "axes have a grid" (shapes (Parts.axes th frame (fun s v -> Format.tick s v) (fun s v -> Format.tick s v)) >= 10)
+    check "axes have a grid" (shapes (Axis.frame Axis.estimate th frame (fun s v -> Format.tick s v) (fun s v -> Format.tick s v)) >= 10)
     match Parts.describe "c" "Chart" "A line" Empty with
     | Semantic(sem, _) -> check "the chart is an image with a name and a description" (sem.Role = Role.Image && sem.Name = "Chart" && sem.Description = "A line")
     | _ -> check "the chart is described" false
@@ -379,6 +379,40 @@ let private colormapTests () =
     let ramp = Colormap.ramp m 12
     check "a ramp for a density map is transparent first and then the map" (ramp.Length = 12 && ramp.[0] = Color.Transparent && ramp.[1] = m.Stops.[0] && ramp.[11] = m.Stops.[9])
     check "a reversed map runs the other way" (Colormap.at (Colormap.reversed m) 0.0 = m.Stops.[9])
+
+let private labelTests () =
+    let th = Theme.light (FontId 0UL)
+    let size = th.TextPx
+    let width = Axis.width Axis.estimate th
+    check "labels with room stand level" (Axis.setting th true 100.0f 50.0f = Axis.level)
+    check "names without room slant, and every one is written while their lines keep apart" (Axis.setting th true 30.0f 80.0f = { Axis.Slanted = true; Every = 1 })
+    check "closer than a slanted line is high, one name in several" ((Axis.setting th true 8.0f 80.0f).Every = int (Math.Ceiling(float (size * 1.8f / 8.0f))))
+    check "numbers do not slant: one in several" (Axis.setting th false 20.0f 50.0f = { Axis.Slanted = false; Every = 3 })
+    check "a text that fits is left as it is" (Axis.fit Axis.estimate th 400.0f "short" = "short" && Axis.fitMiddle Axis.estimate th 400.0f "short" = "short")
+    let cut = Axis.fit Axis.estimate th 60.0f "Warehouse Lusaka 7"
+    let middle = Axis.fitMiddle Axis.estimate th 90.0f "Warehouse Lusaka 7"
+    check "a text is cut to its room with an ellipsis" (cut.EndsWith "…" && cut.StartsWith "Ware" && width cut <= 60.0f)
+    check "or cut in the middle, and keeps what tells it apart" (middle.StartsWith "Ware" && middle.EndsWith "a 7" && middle.Contains "…" && width middle <= 90.0f)
+    check "no room, no text" (Axis.fit Axis.estimate th 5.0f "long" = "" && Axis.fitMiddle Axis.estimate th 5.0f "long" = "")
+    let slanted : Axis.Setting = { Slanted = true; Every = 1 }
+    check "level labels take a line below, slanted ones more, up to a limit" (Axis.depth th Axis.level 500.0f = size * 2.4f && Axis.depth th slanted 80.0f > size * 2.4f && Axis.depth th slanted 500.0f = Axis.depth th slanted 120.0f)
+    check "only slanted labels reach out beside their mark" (Axis.reach Axis.level 80.0f = 0.0f && Axis.reach slanted 80.0f > 50.0f)
+    let marks = Array.init 9 (fun i -> ({ At = float32 i * 20.0f; Text = string i; Major = true } : Axis.Mark))
+    let plot = Rect.create 40.0f 10.0f 200.0f 100.0f
+    let shapesOf (every: int) (grid: bool) = shapes (Axis.scene Axis.estimate th plot Axis.Side.Bottom grid { Slanted = false; Every = every } 40.0f marks)
+    check "a grid line for every mark, whatever is written" (shapesOf 3 true = 9 && shapesOf 3 false = 0)
+    // names under bars: slanted only as far as the room below the plot takes
+    let words (room: float32) =
+        let rec walk (turned: bool) (s: Scene) : (bool * string) list =
+            match s with
+            | Scene.Text(t, _) -> [ (turned, t) ]
+            | Group cs -> cs |> List.collect (walk turned)
+            | Transform(m, c) -> walk (turned || m.M12 <> 0.0f) c
+            | Clip(_, c) -> walk turned c
+            | _ -> []
+        walk false (Axis.names Axis.estimate th (Rect.create 0.0f 0.0f 360.0f 100.0f) room 30.0f (Array.init 12 (fun i -> "Department " + string i)))
+    check "names with room below are all written, slanted" ((words 120.0f).Length = 12 && words 120.0f |> List.forall fst)
+    check "without that room they stay level, one in several" ((words 30.0f).Length = 3 && words 30.0f |> List.forall (fst >> not))
 
 let private axisTests () =
     let s = Log.create 1.0 1000.0 0.0f 300.0f
@@ -530,6 +564,7 @@ let run () : int =
     instrumentTests ()
     colormapTests ()
     axisTests ()
+    labelTests ()
     statsTests ()
     histogramTests ()
     scienceSceneTests ()
