@@ -23,18 +23,22 @@ module SemanticTree =
 
     let private hasArea (r: Rect) = r.W > 0.0f && r.H > 0.0f
 
+    // an id under a scope is the scope's id and its own; outside of one the record is the widget's
+    let private named (scope: string) (info: Semantics) = if scope = "" then info else { info with Id = scope + info.Id }
+    let private inside (scope: string) (info: Semantics) = if info.Scopes then info.Id + "/" else scope
+
     /// The described elements of a RESOLVED scene (`Resolve.resolve`), with their places.  Siblings keep the order of the
     /// scene unless their `Order` differs (lower first, stable).
     let collect (resolved: Scene) : SemanticNode[] =
         let raws = ResizeArray<Raw>()
-        let rec go (s: Scene) (world: Mat3x2) (clip: Rect voption) (parent: int) : unit =
+        let rec go (s: Scene) (world: Mat3x2) (clip: Rect voption) (parent: int) (scope: string) : unit =
             match s with
             | Empty | Text _ | Shape _ | GlyphRun _ | Image _ -> ()
-            | Group cs | Stack(_, cs) -> for c in cs do go c world clip parent
-            | Transform(m, c) -> go c (Mat3x2.multiply m world) clip parent
+            | Group cs | Stack(_, cs) -> for c in cs do go c world clip parent scope
+            | Transform(m, c) -> go c (Mat3x2.multiply m world) clip parent scope
             | Clip(r, c) ->
                 let w = Mat3x2.transformRect world r
-                go c world (ValueSome(match clip with ValueSome k -> Rect.intersect k w | ValueNone -> w)) parent
+                go c world (ValueSome(match clip with ValueSome k -> Rect.intersect k w | ValueNone -> w)) parent scope
             // decorative or inert (a picture of a widget): neither it nor anything inside it is exposed
             | Semantic(info, _) when info.Role = Role.None -> ()
             | Semantic(info, c) ->
@@ -43,11 +47,12 @@ module SemanticTree =
                     | Some b -> Mat3x2.transformRect world b
                     | None -> Rect.zero
                 let placed = match clip with ValueSome k -> Rect.intersect k own | ValueNone -> own
+                let info = named scope info
                 raws.Add { RInfo = info; RParent = parent; RBounds = placed; RLaid = own; RVisible = hasArea placed }
-                go c world clip (raws.Count - 1)
+                go c world clip (raws.Count - 1) (inside scope info)
             | Padding(_, c) | Opacity(_, c) | Reactive(_, c) | Cursor(_, c) | Animated(_, c) | Blur(_, c)
-            | ColorFilter(_, c) | BlendMode(_, c) | Mask(_, c) -> go c world clip parent
-        go resolved Mat3x2.identity ValueNone -1
+            | ColorFilter(_, c) | BlendMode(_, c) | Mask(_, c) -> go c world clip parent scope
+        go resolved Mat3x2.identity ValueNone -1 ""
 
         // children of every element, in scene order; then a depth-first walk with each sibling group ordered by `Order`
         let n = raws.Count
@@ -70,17 +75,18 @@ module SemanticTree =
     /// order, the state and the actions of the focused element) and no layout.
     let walk (scene: Scene) : Semantics[] =
         let raws = ResizeArray<Raw>()
-        let rec go (s: Scene) (parent: int) : unit =
+        let rec go (s: Scene) (parent: int) (scope: string) : unit =
             match s with
             | Empty | Text _ | Shape _ | GlyphRun _ | Image _ -> ()
-            | Group cs | Stack(_, cs) -> for c in cs do go c parent
+            | Group cs | Stack(_, cs) -> for c in cs do go c parent scope
             | Semantic(info, _) when info.Role = Role.None -> ()
             | Semantic(info, c) ->
+                let info = named scope info
                 raws.Add { RInfo = info; RParent = parent; RBounds = Rect.zero; RLaid = Rect.zero; RVisible = true }
-                go c (raws.Count - 1)
+                go c (raws.Count - 1) (inside scope info)
             | Padding(_, c) | Clip(_, c) | Transform(_, c) | Opacity(_, c) | Reactive(_, c) | Cursor(_, c) | Animated(_, c)
-            | Blur(_, c) | ColorFilter(_, c) | BlendMode(_, c) | Mask(_, c) -> go c parent
-        go scene -1
+            | Blur(_, c) | ColorFilter(_, c) | BlendMode(_, c) | Mask(_, c) -> go c parent scope
+        go scene -1 ""
         let n = raws.Count
         let children = Array.init (n + 1) (fun _ -> ResizeArray<int>())
         for i in 0 .. n - 1 do

@@ -159,6 +159,14 @@ let placementTests () =
         (let sc = Group [ Semantic({ Semantics.create "late" Role.Button "Late" with Order = 1 }, Empty); Semantic({ Semantics.create "early" Role.Button "Early" with Order = 0 }, Empty) ]
          (SemanticTree.walk sc |> Array.map (fun s -> s.Name)) = [| "Early"; "Late" |])
 
+    check "ids under a scope are the scope's, at any depth, and beside it they are their own"
+        (let area (id: string) (content: Scene) = Semantic({ Semantics.create id Role.Region id with Scopes = true }, content)
+         let b () = Button.view ui "b" (Button.make "B" ignore)
+         let sc = Group [ b (); area "one" (Group [ b (); area "two" (b ()) ]); b () ]
+         let expected = [| "b"; "one"; "one/b"; "one/two"; "one/two/b"; "b" |]
+         (SemanticTree.walk sc |> Array.map (fun s -> s.Id)) = expected
+         && (SemanticTree.collect (resolved sc) |> Array.map (fun n -> n.Info.Id)) = expected)
+
 // ── 3. the keyboard ────────────────────────────────────────────────────────
 let keyboardTests () =
     section "Keyboard"

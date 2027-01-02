@@ -6,6 +6,12 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+### Added
+
+- 2027-01-02: **`Semantics.Scopes`**: the ids below such an element are its own, the tree names them `<Id>/<their id>` (`SemanticTree.walk` and `collect`), so that
+  an area can host another program without its ids meeting those around it (fsharp-wasm-gui#20). Measured with 503 elements, 375 of them in three areas inside one
+  another: a walk takes 66 µs instead of 49 µs under .NET and 80 µs instead of 59 µs as WebAssembly GC (Node 22).
+
 ### Changed
 
 - 2027-01-02: **zoom and pan on every scale** (#28): `Scale.zoom` and `Scale.pan` of `FSharp.Math` work where the warp has bent the values, so a log axis zooms and pans evenly; `pan` takes
