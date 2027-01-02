@@ -78,7 +78,10 @@ let main _ =
     claim "Scada.fmt 0 rounds 12.5 to even (12): the one that differs" (at "Scada.fmt 0" 12.5 = "12" && at "Scada.fmt 0" 13.5 = "14")
     // the three differences
     claim "thousands: Frame writes a comma, Charts a thin space" ((at "Frame.count" 12400.0).Contains "," && (at "Charts.grouped" 12400.0).Contains "\u2009" && not ((at "Charts.grouped" 12400.0).Contains ","))
-    claim "not a number: Frame.amount a dash, Charts.fixedPoint NaN, Plot.Fmt.value a dash, Frame.editable nothing" (at "Frame.amount" nan = "–" && at "Charts.fixedPoint 2" nan = "NaN" && at "Plot.Fmt.value" nan = "–" && at "Frame.editable" nan = "")
+    // since the move onto Data.Format (2027-01-02) one rule: a dash for NaN, the infinity sign for infinity; nothing in a field
+    claim "not a number: a dash in Frame.amount, Charts.fixedPoint and Plot.Fmt.value, nothing in Frame.editable" (at "Frame.amount" nan = "–" && at "Charts.fixedPoint 2" nan = "–" && at "Plot.Fmt.value" nan = "–" && at "Frame.editable" nan = "")
+    claim "infinity is the infinity sign in Charts.fixedPoint, Plot.Fmt.value and Frame.amount" (at "Charts.fixedPoint 2" infinity = "∞" && at "Plot.Fmt.value" -infinity = "-∞" && at "Frame.amount" infinity = "∞")
+    claim "a million is 1M in Plot.Fmt.value at its edge (999 999.5), and Charts.grouped writes no minus for -0.4" (at "Plot.Fmt.value" 999999.5 = "1M" && at "Charts.grouped" -0.4 = "0")
     claim "abbreviations: 999 950 is 1M in Figures.money, 999.95k in Plot.Fmt.value's thousands, and what Charts.tick says is its own" (at "Figures.money" 999999.5 <> at "Plot.Fmt.value" 999999.5 || at "Figures.money" 999999.5 <> at "Charts.tick 1000" 999999.5)
     let wrong = results |> Seq.filter (fun (_, ok) -> not ok) |> Seq.length
     printfn "%d claims, %d wrong" results.Count wrong

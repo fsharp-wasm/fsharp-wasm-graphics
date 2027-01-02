@@ -68,20 +68,24 @@ type Plan =
 module Fmt =
     let private trim (s: string) : string = if s.Contains "." then s.TrimEnd('0').TrimEnd('.') else s
 
-    /// A value in a card or on a mark: 12, 3.5, 12 400, 1.25M.
+    let private finite (v: float) : bool = v - v = 0.0
+
+    /// A value in a card or on a mark: 12, 3.5, 12 400, 1.25M.  The unit is chosen by what the number is after rounding: 999 999.5 is `1M`, not `1 000 000`.
     let value (v: float) : string =
         let a = abs v
-        if Double.IsNaN v then "–"
-        elif Double.IsInfinity v then (if v > 0.0 then "∞" else "-∞")
-        elif a >= 1.0e9 then trim (Format.fixedPoint 2 (v / 1.0e9)) + "G"
-        elif a >= 1.0e6 then trim (Format.fixedPoint 2 (v / 1.0e6)) + "M"
+        if not (finite v) then Format.fixedPoint 0 v
+        elif a >= 999995000.0 then trim (Format.fixedPoint 2 (v / 1.0e9)) + "G"
+        elif a >= 999999.5 then trim (Format.fixedPoint 2 (v / 1.0e6)) + "M"
         elif a >= 1.0e4 then Format.grouped v
         elif a >= 100.0 then trim (Format.fixedPoint 1 v)
         elif a >= 1.0 then trim (Format.fixedPoint 2 v)
         elif a = 0.0 then "0"
         else trim (Format.fixedPoint 3 v)
 
-    let percent (v: float) : string = trim (Format.fixedPoint 1 v) + "%"
+    /// A percent with one decimal, without a zero that says nothing: 12.5%, 12%.  What is not a number is not a percent.
+    let percent (v: float) : string =
+        let t = Format.fixedPoint 1 v
+        if finite v then trim t + "%" else t
 
 /// What a chart of a spec says about itself.
 module Describe =
