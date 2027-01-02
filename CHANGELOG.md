@@ -6,14 +6,21 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+## [0.2.12-preview] - 2027-01-02
+
 ### Changed
 
+- 2027-01-02: **`Charts.Format` and `Plot.Fmt` write numbers with `FSharp.Wasm.Data.Format`** (the one way to write a number, core docs/number-format.md; graphics#28): the text of a number changes by its one rule: NaN is `–` (was `NaN` and `NaN%`), infinity is `∞` also in a percentage, `Charts.grouped -0.4` is `0` (was `-0`), `Plot.Fmt.value 999999.5` is `1M` (was `1 000 000`); the chart style still separates thousands with a thin space.  Measured by the session that moved it, 2027-01-02, before and after against the released core: ChartsTests 191 to 193 checks, PlotTests 173, FiguresTests 152, 0 failed each; GoldenTests 18 of 18 (no golden frame writes NaN or those edge values, so no picture changes).
 - 2027-01-02: **axis labels that keep apart** (#28, third slice): `Axis` in `FSharp.Graphics.Charts` measures the labels of an axis and writes them level, slanted by 45 degrees, or one in several,
   and says the room they take; the axes of `Plot` and the charts of `Figures` are drawn by it.  Names that do not fit level are slanted where every second or more was left out before; long ones
   are cut in the middle; rows lower than a line of text no longer write their names over each other.  `View` takes the host's `Text` engine (`{ view with Text = engine }`); without one a glyph
   counts as 0.58 of the text size.  `Axes.margins` and `Axes.chrome` take the engine first, `margins` the width of the chart last.  The charts of the `Charts` library are drawn by it too:
   `Parts.axes` is now `Axis.frame` (engine first), the names under `Bars` and `BoxPlot` slant where the margin below takes that and are thinned where not, `ColorBar` numbers its side with it.
   `Theme`, `Frame` and `Parts` are in `Parts.fs`.
+
+## [0.2.10-preview] - 2027-01-01
+
+### Changed
 
 - 2027-01-01: **ticks and formats apart, and a time axis on the calendar** (#28, second slice): time ticks step by real weeks, months and years, and a label says the coarsest thing that begins
   there ("2028", "Jul", "5 Mar", "14:00") where it said `2027-12-18`.  `Time.step` gives a `TimeStep` (unit and count) where it gave seconds; `Time.civil` is gone, `FSharp.Wasm.Data.Dates`
