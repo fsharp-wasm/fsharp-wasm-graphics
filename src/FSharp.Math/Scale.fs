@@ -70,3 +70,34 @@ module Scale =
     /// The same scale over another domain or another length.
     let withDomain (d0: float) (d1: float) (s: Scale) : Scale = { s with D0 = d0; D1 = d1 }
     let withRange (r0: float32) (r1: float32) (s: Scale) : Scale = { s with R0 = r0; R1 = r1 }
+
+    // Zoom and pan give the scale over the domain then shown (its D0 and D1 are what an application keeps).  They compute where the warp has bent the values, so a log axis zooms and
+    // pans evenly; the domain ascends (D0 < D1), the length may run either way.  A limit that has no place on the warp (0 on a log scale) does not bound.
+
+    /// The bent window of `span` from `start`, slid back inside the limits, as a domain.
+    let private within (lo: float, hi: float) (start: float) (span: float) (s: Scale) : Scale =
+        let a = max lo (min (hi - span) start)
+        withDomain (Warp.back s.Warp a) (Warp.back s.Warp (a + span)) s
+
+    let private bent (w: Warp) (lo: float, hi: float) : float * float =
+        let at (v: float) (otherwise: float) = let t = Warp.apply w v in if Double.IsNaN t then otherwise else t
+        (at lo Double.NegativeInfinity, at hi Double.PositiveInfinity)
+
+    /// Zoomed by `k` (below 1 zooms in) about the value `at`, which keeps its pixel unless a limit is in the way; inside `limits` and not narrower than `minSpan`, which is counted in
+    /// bent units (decades on a log scale).
+    let zoom (limits: float * float) (minSpan: float) (k: float) (at: float) (s: Scale) : Scale =
+        let (lo, hi) = bent s.Warp limits
+        let a = Warp.apply s.Warp s.D0
+        let shown = Warp.apply s.Warp s.D1 - a
+        let span = max (min (hi - lo) minSpan) (min (hi - lo) (shown * k))
+        let t = Warp.fraction s.Warp s.D0 s.D1 at
+        let t = if Double.IsNaN t then 0.5 else t
+        within (lo, hi) (a + t * (shown - span)) span s
+
+    /// What is shown moved by `by` pixels, as a drag moves it (along the range: a value that was at pixel p is at p + by), as far as `limits` allow.
+    let pan (limits: float * float) (by: float32) (s: Scale) : Scale =
+        if s.R1 = s.R0 then s
+        else
+            let a = Warp.apply s.Warp s.D0
+            let span = Warp.apply s.Warp s.D1 - a
+            within (bent s.Warp limits) (a - float (by / (s.R1 - s.R0)) * span) span s

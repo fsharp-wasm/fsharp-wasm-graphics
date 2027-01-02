@@ -53,19 +53,26 @@ let private scaleTests () =
     check "the domain per pixel" (near (Linear.perPixel s) 0.5)
     let flipped = Linear.create 0.0 1.0 300.0f 100.0f
     check "a range can run backwards (y grows upwards)" (Linear.map flipped 0.25 = 250.0f)
-    // zoom and pan
+    // zoom and pan: a pixel a unit
     let limits = (0.0, 1000.0)
-    let (a, b) = Domain.zoom limits 1.0 0.5 400.0 (200.0, 600.0)
-    check "zoom in halves the span" (near (b - a) 200.0)
-    check "zoom keeps the anchor where it was" (near ((400.0 - a) / (b - a)) 0.5)
-    let (a2, b2) = Domain.zoom limits 1.0 1000.0 400.0 (200.0, 600.0)
-    check "zoom out stops at the limits" (a2 = 0.0 && b2 = 1000.0)
-    let (a3, b3) = Domain.zoom limits 10.0 0.001 400.0 (200.0, 600.0)
-    check "zoom in stops at the narrowest span" (near (b3 - a3) 10.0)
-    let (a4, b4) = Domain.pan limits -500.0 (200.0, 600.0)
-    check "pan stops at the left limit and keeps the span" (a4 = 0.0 && near (b4 - a4) 400.0)
-    let (a5, b5) = Domain.pan limits 5000.0 (200.0, 600.0)
-    check "pan stops at the right limit" (b5 = 1000.0 && near (b5 - a5) 400.0)
+    let shown = Linear.create 200.0 600.0 0.0f 400.0f
+    let span (s: Scale) = s.D1 - s.D0
+    let zin = Scale.zoom limits 1.0 0.5 400.0 shown
+    check "zoom in halves the span" (near (span zin) 200.0)
+    check "zoom keeps the anchor where it was" (near ((400.0 - zin.D0) / span zin) 0.5)
+    let out = Scale.zoom limits 1.0 1000.0 400.0 shown
+    check "zoom out stops at the limits" (out.D0 = 0.0 && out.D1 = 1000.0)
+    check "zoom in stops at the narrowest span" (near (span (Scale.zoom limits 10.0 0.001 400.0 shown)) 10.0)
+    let left = Scale.pan limits 500.0f shown
+    check "pan stops at the left limit and keeps the span" (left.D0 = 0.0 && near (span left) 400.0)
+    let right = Scale.pan limits -5000.0f shown
+    check "pan stops at the right limit" (right.D1 = 1000.0 && near (span right) 400.0)
+    // on a log scale they count in decades; a lower limit of 0 has no place there and does not bound
+    let decades = Scale.create Warp.Log 10.0 1000.0 0.0f 400.0f
+    let nearer = Scale.zoom (0.0, 10000.0) 0.1 0.5 100.0 decades
+    check "a log zoom halves the decades about the anchor" (near (Math.Log10 nearer.D0) 1.5 && near (Math.Log10 nearer.D1) 2.5)
+    let moved = Scale.pan (0.0, 10000.0) 100.0f decades
+    check "a log pan moves by decades" (near (Math.Log10 moved.D0) 0.5 && near (Math.Log10 moved.D1) 2.5 && near (float (Scale.map moved 100.0 - Scale.map decades 100.0)) 100.0)
     // ticks
     check "five ticks over 0..1 are 0.2 apart" (near (Ticks.step 0.0 1.0 5) 0.2)
     check "five ticks over 0..10 are 2 apart" (near (Ticks.step 0.0 10.0 5) 2.0)

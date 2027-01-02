@@ -6,6 +6,11 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+### Changed
+
+- 2027-01-02: **zoom and pan on every scale** (#28): `Scale.zoom` and `Scale.pan` of `FSharp.Math` work where the warp has bent the values, so a log axis zooms and pans evenly; `pan` takes
+  pixels.  They replace `Domain.zoom` and `Domain.pan` of `FSharp.Graphics.Charts`.
+
 ## [0.2.12-preview] - 2027-01-02
 
 ### Changed

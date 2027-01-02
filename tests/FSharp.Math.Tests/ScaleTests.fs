@@ -43,6 +43,27 @@ let run () =
         let sym = Scale.create (Warp.Symlog 1.0) -100.0 100.0 0.0f 100.0f
         Single.IsNaN(Scale.map log 0.0) && Scale.map sym 0.0 = 50.0f && abs (Scale.invert sym (Scale.map sym -40.0) + 40.0) < 1.0e-3)
 
+    // limits far enough out that they are not met
+    let open' = (Double.NegativeInfinity, Double.PositiveInfinity)
+    let views = [ for w in warps do yield Scale.create w 10.0 500.0 10.0f 810.0f; yield Scale.create w 10.0 500.0 600.0f 0.0f ]
+    test "zoom keeps the anchor at its pixel on every warp" (fun (n: uint16, up: bool) ->
+        let v = value n
+        let k = if up then 1.25 else 0.8
+        views |> List.forall (fun s ->
+            let p = Scale.map s v
+            // outside what is shown a power warp may have no window about the anchor
+            p < min s.R0 s.R1 || p > max s.R0 s.R1 || abs (Scale.map (Scale.zoom open' 0.0 k v s) v - p) < 0.01f))
+
+    test "pan moves what is shown by the pixels asked, along the range" (fun (n: int8) ->
+        let by = float32 n
+        views |> List.forall (fun s -> let shown = Scale.pan open' by s in abs (Scale.map shown 100.0 - (Scale.map s 100.0 + by)) < 0.01f))
+
+    test "zoom and pan stay inside the limits" (fun (n: int16, m: uint8) ->
+        let lo, hi = 1.0, 1000.0
+        views |> List.forall (fun s ->
+            [ Scale.pan (lo, hi) (float32 n) s; Scale.zoom (lo, hi) 0.0 (0.1 + float m / 16.0) 100.0 s ]
+            |> List.forall (fun z -> z.D0 >= lo - 1.0e-9 && z.D1 <= hi + 1.0e-6 && z.D0 < z.D1)))
+
     test "a domain or a length of no extent gives numbers, not NaN" (fun () ->
         Scale.map (Scale.create Warp.Linear 5.0 5.0 0.0f 10.0f) 7.0 = 5.0f
         && Scale.invert (Scale.create Warp.Log 2.0 8.0 4.0f 4.0f) 4.0f = 2.0
