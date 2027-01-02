@@ -309,7 +309,7 @@ module internal Cartesian =
         let scales = [| (if numericX then spec.X.Scale else LinearScale); spec.Y.Scale; spec.Y2.Scale |]
         let items = all |> Array.map (fun (i, s) -> (s.Name, (match s.Color with Some c -> c | None -> Page.colour th i), not (View.isHidden view s.Name)))
         let (inner, legend) = Page.layout th spec view.Size items
-        let m = Axes.margins th spec spec.Categories numericX hasY2 domains scales
+        let m = Axes.margins view.Text th spec spec.Categories numericX hasY2 domains scales inner.W
         let plot =
             Rect.create (MathF.Round(inner.X + m.[0])) (MathF.Round(inner.Y + m.[3])) (MathF.Round(max 40.0f (inner.W - m.[0] - m.[1]))) (MathF.Round(max 40.0f (inner.H - m.[2] - m.[3])))
         let horizontal = spec.Horizontal && not numericX
@@ -319,6 +319,6 @@ module internal Cartesian =
           Plot = plot
           Legend = legend
           Target = { Marks = marks th spec sp ls nCats numericX; Domains = domains }
-          Chrome = (fun d -> Axes.chrome th spec spec.Categories numericX hasY2 { sp with Domains = d })
+          Chrome = (fun d -> Axes.chrome view.Text th spec spec.Categories numericX hasY2 { sp with Domains = d })
           Front = (fun d -> Axes.front th spec numericX { sp with Domains = d })
           Pick = (if numericX then Nearest elif horizontal then Down else Across) }

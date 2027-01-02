@@ -380,6 +380,28 @@ let private colormapTests () =
     check "a ramp for a density map is transparent first and then the map" (ramp.Length = 12 && ramp.[0] = Color.Transparent && ramp.[1] = m.Stops.[0] && ramp.[11] = m.Stops.[9])
     check "a reversed map runs the other way" (Colormap.at (Colormap.reversed m) 0.0 = m.Stops.[9])
 
+let private labelTests () =
+    let th = Theme.light (FontId 0UL)
+    let size = th.TextPx
+    let width = Axis.width Axis.estimate th
+    check "labels with room stand level" (Axis.setting th true 100.0f 50.0f = Axis.level)
+    check "names without room slant, and every one is written while their lines keep apart" (Axis.setting th true 30.0f 80.0f = { Axis.Slanted = true; Every = 1 })
+    check "closer than a slanted line is high, one name in several" ((Axis.setting th true 8.0f 80.0f).Every = int (Math.Ceiling(float (size * 1.8f / 8.0f))))
+    check "numbers do not slant: one in several" (Axis.setting th false 20.0f 50.0f = { Axis.Slanted = false; Every = 3 })
+    check "a text that fits is left as it is" (Axis.fit Axis.estimate th 400.0f "short" = "short" && Axis.fitMiddle Axis.estimate th 400.0f "short" = "short")
+    let cut = Axis.fit Axis.estimate th 60.0f "Warehouse Lusaka 7"
+    let middle = Axis.fitMiddle Axis.estimate th 90.0f "Warehouse Lusaka 7"
+    check "a text is cut to its room with an ellipsis" (cut.EndsWith "…" && cut.StartsWith "Ware" && width cut <= 60.0f)
+    check "or cut in the middle, and keeps what tells it apart" (middle.StartsWith "Ware" && middle.EndsWith "a 7" && middle.Contains "…" && width middle <= 90.0f)
+    check "no room, no text" (Axis.fit Axis.estimate th 5.0f "long" = "" && Axis.fitMiddle Axis.estimate th 5.0f "long" = "")
+    let slanted : Axis.Setting = { Slanted = true; Every = 1 }
+    check "level labels take a line below, slanted ones more, up to a limit" (Axis.depth th Axis.level 500.0f = size * 2.4f && Axis.depth th slanted 80.0f > size * 2.4f && Axis.depth th slanted 500.0f = Axis.depth th slanted 120.0f)
+    check "only slanted labels reach out beside their mark" (Axis.reach Axis.level 80.0f = 0.0f && Axis.reach slanted 80.0f > 50.0f)
+    let marks = Array.init 9 (fun i -> ({ At = float32 i * 20.0f; Text = string i; Major = true } : Axis.Mark))
+    let plot = Rect.create 40.0f 10.0f 200.0f 100.0f
+    let shapesOf (every: int) (grid: bool) = shapes (Axis.scene Axis.estimate th plot Axis.Side.Bottom grid { Slanted = false; Every = every } 40.0f marks)
+    check "a grid line for every mark, whatever is written" (shapesOf 3 true = 9 && shapesOf 3 false = 0)
+
 let private axisTests () =
     let s = Log.create 1.0 1000.0 0.0f 300.0f
     check "a log scale puts each decade the same distance on" (near (float (Log.map s 10.0)) 100.0 && near (float (Log.map s 100.0)) 200.0 && Log.map s 1000.0 = 300.0f)
@@ -530,6 +552,7 @@ let run () : int =
     instrumentTests ()
     colormapTests ()
     axisTests ()
+    labelTests ()
     statsTests ()
     histogramTests ()
     scienceSceneTests ()

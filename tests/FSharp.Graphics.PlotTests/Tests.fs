@@ -79,7 +79,7 @@ let axesTests () =
     check "axes: a value that is not above zero is at the start of a log axis" (near 0.01f (Space.along lg 1 0.0) (Space.along lg 1 1.0))
     check "axes: a long label is cut with an ellipsis" ((Axes.fit theme 40.0f "A very long category").EndsWith "…" && Axes.fit theme 400.0f "short" = "short")
     let lying = Plot.create |> Plot.categories [ "Numeracy" ] |> Plot.bars "A" [ 1.0 ] |> Plot.horizontal
-    let room = Axes.margins theme lying [| "Numeracy" |] false false [| 0.0; 1.0; 0.0; 1.0 |] [| LinearScale; LinearScale |]
+    let room = Axes.margins Axis.estimate theme lying [| "Numeracy" |] false false [| 0.0; 1.0; 0.0; 1.0 |] [| LinearScale; LinearScale |] 400.0f
     check "axes: the name of a horizontal bar has room for wide letters" (room.[0] - 16.0f >= 8.0f * theme.TextPx * 0.68f)
 
 // ---- bars -------------------------------------------------------------------------------------------------------------------------
@@ -519,6 +519,42 @@ let private frameOf (spec: Spec) : Plan * Scene =
     let plan = Plot.plan view spec
     (plan, Plot.scene plan plan.Target None)
 
+/// The slanted labels of a scene: the x of the mark each ends under, and its text.
+let rec private slanted (s: Scene) : (float32 * string) list =
+    match s with
+    | Transform(m, Transform(t, Clip(r, Text(text, _)))) when m.M12 <> 0.0f -> [ (t.M31 + r.W, text) ]
+    | Group cs -> cs |> List.collect slanted
+    | Transform(_, c) | Clip(_, c) | Semantic(_, c) -> slanted c
+    | _ -> []
+
+let private crowdedTests () =
+    let of' (v: View) (names: string list) =
+        let plan = Plot.plan v (Plot.create |> Plot.categories names |> Plot.bars "x" [ for i in 1 .. names.Length -> float i ])
+        (plan, slanted (plan.Chrome plan.Target.Domains))
+    // 45 degrees: the lines of two labels are apart by 0.707 of what their marks are
+    let apart (labels: (float32 * string) list) = labels |> List.pairwise |> List.forall (fun ((a, _), (b, _)) -> (b - a) * 0.7071f >= theme.TextPx * 1.2f)
+    let departments = [ for i in 1 .. 18 -> "Department " + string i ]
+    let (_, all) = of' view departments
+    check "crowded names: every one is written, slanted" ((all |> List.map snd) = departments)
+    check "crowded names: and none over its neighbour" (apart all)
+    let (_, many) = of' view [ for i in 1 .. 90 -> "Item " + string i ]
+    check "too many names: one in several, still apart" (many.Length > 10 && many.Length < 45 && apart many)
+    let sites = [ for i in 1 .. 14 -> "Warehouse Lusaka " + string i ]
+    let (_, long) = of' view sites
+    check "long names: cut in the middle, the number stays" (long.Length = 14 && (snd long.[0]).Contains "…" && (snd long.[13]).EndsWith "14")
+    check "long names: the first one stays inside the chart" (long |> List.forall (fun (x, t) -> x - min 120.0f (Axis.width Axis.estimate theme t) * 0.7071f >= 0.0f))
+    check "few names stand level" ((snd (of' view cats)).IsEmpty)
+    // the host's engine measures: here every glyph is three times as wide
+    let wide = { new ITextEngine with
+                    member _.Layout(text, style, _) = { Glyphs = [||]; Width = float32 text.Length * style.SizePx * 1.8f; Height = style.SizePx * style.LineHeight } }
+    let (_, measured) = of' { view with Text = wide } [ "North region"; "South region"; "East region"; "West region"; "Central region" ]
+    check "the text engine of the view measures the labels" (measured.Length = 5)
+    check "a chart with another text engine is another view" (not (View.same view { view with Text = wide }) && View.same view { view with Hidden = [||] })
+    let lying = Plot.create |> Plot.categories [ for i in 1 .. 40 -> "Account " + string i ] |> Plot.bars "x" [ for i in 1 .. 40 -> float (i % 7) ] |> Plot.horizontal
+    let plan = Plot.plan view lying
+    let tops = textsOf (plan.Chrome plan.Target.Domains) |> List.choose (fun (t, _, r) -> match r with Some c when t.StartsWith "Account" -> Some c.Y | _ -> None)
+    check "rows lower than a line: one name in several, none over another" (tops.Length >= 10 && tops.Length < 40 && (tops |> List.pairwise |> List.forall (fun (a, b) -> b - a >= theme.TextPx)))
+
 let drawTests () =
     // the label of an annotation: in front of the marks, never behind a bar, and inside the plot
     let marked = Plot.create |> Plot.categories cats |> Plot.bars "x" [ 1.0; 3.0; 2.0 ] |> Plot.labels |> Plot.annotate (HLine(2.0, "limit", Color.Red))
@@ -579,6 +615,7 @@ let run () : int =
     builderTests ()
     axesTests ()
     barTests ()
+    crowdedTests ()
     lineTests ()
     pointTests ()
     circleTests ()

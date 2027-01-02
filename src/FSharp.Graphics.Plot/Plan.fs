@@ -9,15 +9,17 @@ open FSharp.Graphics.Charts
 
 /// What a layout needs besides the spec: the size of the chart, its colours, the names that the viewer has switched off in the legend (series, or the slices of a pie) and the names of
 /// the data that are selected (`Mark.Ties`), which the drawing keeps lit and no layout reads.
-type View = { Size: Vec2; Theme: Theme; Hidden: string[]; Selected: string[] }
+/// `Text` measures the labels of the axes: the host's engine where it has one (`{ view with Text = engine }`), else an average glyph.
+type View = { Size: Vec2; Theme: Theme; Hidden: string[]; Selected: string[]; Text: ITextEngine }
 
 module View =
-    let make (w: float32) (h: float32) (theme: Theme) : View = { Size = Vec2.create w h; Theme = theme; Hidden = [||]; Selected = [||] }
+    let make (w: float32) (h: float32) (theme: Theme) : View = { Size = Vec2.create w h; Theme = theme; Hidden = [||]; Selected = [||]; Text = Axis.estimate }
     let isHidden (v: View) (name: string) : bool = Array.contains name v.Hidden
     let private flip (name: string) (names: string[]) : string[] =
         if Array.contains name names then names |> Array.filter (fun n -> n <> name) else Array.append names [| name |]
-    /// Nothing about the layout would differ: the same size, the same names switched off, and the same theme (by reference: a theme is made once and kept).
-    let same (a: View) (b: View) : bool = a.Size = b.Size && obj.ReferenceEquals(a.Theme, b.Theme) && a.Hidden = b.Hidden
+    /// Nothing about the layout would differ: the same size, the same names switched off, and the same theme and text
+    /// engine (by reference: they are made once and kept).
+    let same (a: View) (b: View) : bool = a.Size = b.Size && obj.ReferenceEquals(a.Theme, b.Theme) && obj.ReferenceEquals(a.Text, b.Text) && a.Hidden = b.Hidden
     /// The view with `name` switched off, or on again when it was off.
     let toggle (v: View) (name: string) : View = { v with Hidden = flip name v.Hidden }
     /// The view with `name` of the data selected, or no longer.

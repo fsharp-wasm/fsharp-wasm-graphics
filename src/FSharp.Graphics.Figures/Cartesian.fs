@@ -328,7 +328,7 @@ module Chart =
                             Axes.nice LinearScale (shown |> Array.map (fun (_, l) -> fst l.Y) |> Array.min) (shown |> Array.map (fun (_, l) -> snd l.Y) |> Array.max) 5
                     let domains = [| x0; x1; y0; y1; 0.0; 1.0 |]
                     let scales = [| LinearScale; LinearScale; LinearScale |]
-                    let m = Axes.margins th spec c.Categories numeric false domains scales
+                    let m = Axes.margins view.Text th spec c.Categories numeric false domains scales room.W
                     let plot =
                         Rect.create (MathF.Round(room.X + m.[0])) (MathF.Round(room.Y + m.[3]))
                             (MathF.Round(max 40.0f (room.W - m.[0] - m.[1]))) (MathF.Round(max 40.0f (room.H - m.[2] - m.[3])))
@@ -345,6 +345,6 @@ module Chart =
                                 if m.Cluster >= 0 && m.Cluster < c.Categories.Length then { m with Tip = { m.Tip with Title = c.Categories.[m.Cluster] } } else m)
                     { Marks = marks
                       Domains = domains
-                      Chrome = fun d -> Axes.chrome th spec c.Categories numeric false { space with Domains = d }
+                      Chrome = fun d -> Axes.chrome view.Text th spec c.Categories numeric false { space with Domains = d }
                       Front = fun _ -> FSharp.Graphics.Scene.Empty
                       Pick = if numeric then Nearest else Across }))
