@@ -9,15 +9,17 @@ open FSharp.Graphics.Charts
 
 /// What a layout needs besides the spec: the size of the chart, its colours, the names that the viewer has switched off in the legend (series, or the slices of a pie) and the names of
 /// the data that are selected (`Mark.Ties`), which the drawing keeps lit and no layout reads.
-type View = { Size: Vec2; Theme: Theme; Hidden: string[]; Selected: string[] }
+/// `Text` measures the labels of the axes: the host's engine where it has one (`{ view with Text = engine }`), else an average glyph.
+type View = { Size: Vec2; Theme: Theme; Hidden: string[]; Selected: string[]; Text: ITextEngine }
 
 module View =
-    let make (w: float32) (h: float32) (theme: Theme) : View = { Size = Vec2.create w h; Theme = theme; Hidden = [||]; Selected = [||] }
+    let make (w: float32) (h: float32) (theme: Theme) : View = { Size = Vec2.create w h; Theme = theme; Hidden = [||]; Selected = [||]; Text = Axis.estimate }
     let isHidden (v: View) (name: string) : bool = Array.contains name v.Hidden
     let private flip (name: string) (names: string[]) : string[] =
         if Array.contains name names then names |> Array.filter (fun n -> n <> name) else Array.append names [| name |]
-    /// Nothing about the layout would differ: the same size, the same names switched off, and the same theme (by reference: a theme is made once and kept).
-    let same (a: View) (b: View) : bool = a.Size = b.Size && obj.ReferenceEquals(a.Theme, b.Theme) && a.Hidden = b.Hidden
+    /// Nothing about the layout would differ: the same size, the same names switched off, and the same theme and text
+    /// engine (by reference: they are made once and kept).
+    let same (a: View) (b: View) : bool = a.Size = b.Size && obj.ReferenceEquals(a.Theme, b.Theme) && obj.ReferenceEquals(a.Text, b.Text) && a.Hidden = b.Hidden
     /// The view with `name` switched off, or on again when it was off.
     let toggle (v: View) (name: string) : View = { v with Hidden = flip name v.Hidden }
     /// The view with `name` of the data selected, or no longer.
@@ -66,20 +68,24 @@ type Plan =
 module Fmt =
     let private trim (s: string) : string = if s.Contains "." then s.TrimEnd('0').TrimEnd('.') else s
 
-    /// A value in a card or on a mark: 12, 3.5, 12 400, 1.25M.
+    let private finite (v: float) : bool = v - v = 0.0
+
+    /// A value in a card or on a mark: 12, 3.5, 12 400, 1.25M.  The unit is chosen by what the number is after rounding: 999 999.5 is `1M`, not `1 000 000`.
     let value (v: float) : string =
         let a = abs v
-        if Double.IsNaN v then "–"
-        elif Double.IsInfinity v then (if v > 0.0 then "∞" else "-∞")
-        elif a >= 1.0e9 then trim (Format.fixedPoint 2 (v / 1.0e9)) + "G"
-        elif a >= 1.0e6 then trim (Format.fixedPoint 2 (v / 1.0e6)) + "M"
+        if not (finite v) then Format.fixedPoint 0 v
+        elif a >= 999995000.0 then trim (Format.fixedPoint 2 (v / 1.0e9)) + "G"
+        elif a >= 999999.5 then trim (Format.fixedPoint 2 (v / 1.0e6)) + "M"
         elif a >= 1.0e4 then Format.grouped v
         elif a >= 100.0 then trim (Format.fixedPoint 1 v)
         elif a >= 1.0 then trim (Format.fixedPoint 2 v)
         elif a = 0.0 then "0"
         else trim (Format.fixedPoint 3 v)
 
-    let percent (v: float) : string = trim (Format.fixedPoint 1 v) + "%"
+    /// A percent with one decimal, without a zero that says nothing: 12.5%, 12%.  What is not a number is not a percent.
+    let percent (v: float) : string =
+        let t = Format.fixedPoint 1 v
+        if finite v then trim t + "%" else t
 
 /// What a chart of a spec says about itself.
 module Describe =

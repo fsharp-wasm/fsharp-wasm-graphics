@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The characterisation of how the platform writes a number (fsharp-wasm-core docs/number-format.md, graphics#28): the same values through every formatter that exists, printed as a table, and the claims of
+       that page checked.  A console program: it prints what differs and exits with the number of claims that are wrong.  run it with dotnet run on this project. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>FSharp.Graphics.FormatTests</AssemblyName>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/FSharp.Graphics.Plot/FSharp.Graphics.Plot.fsproj" />
+    <PackageReference Include="FSharp.Wasm.Data" />
+    <PackageReference Include="FSharp.Wasm.Frame" />
+    <PackageReference Include="FSharp.Wasm.Forecast" />
+  </ItemGroup>
+</Project>

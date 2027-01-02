@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- FSharp.Graphics.Charts: charts drawn by the scene graph.  The data structures (Scale, Pyramid, Density) are plain arrays and numbers with no scene in them: a frame costs the pixels
+  <!-- FSharp.Graphics.Charts: charts drawn by the scene graph.  Format writes numbers, Ticks says where an axis marks (1-2-5, decades, the calendar), and the data
+       structures (Pyramid, Density) are plain arrays and numbers with no scene in them: a frame costs the pixels
        of the chart and not the points of the data (a minimum and maximum pyramid answers "what is the range of these samples" in O(log n); a summed-area table answers "how many points
        are in this rectangle" in four lookups).  Chart builds the scene (axes, lines, bands, bars, candles, a density map, the crosshair) from them. -->
   <PropertyGroup>
@@ -14,18 +15,22 @@
     <PackageTags>charts;visualization</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Format.fs" />
     <Compile Include="Scale.fs" />
-    <Compile Include="Axis.fs" />
+    <Compile Include="Ticks.fs" />
     <Compile Include="Pyramid.fs" />
     <Compile Include="Density.fs" />
     <Compile Include="Colormap.fs" />
     <Compile Include="Stats.fs" />
     <Compile Include="Geometry.fs" />
+    <Compile Include="Parts.fs" />
+    <Compile Include="Axis.fs" />
     <Compile Include="Chart.fs" />
     <Compile Include="Science.fs" />
     <Compile Include="Instruments.fs" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="FSharp.Wasm.Data" />
     <ProjectReference Include="../FSharp.Math/FSharp.Math.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Core/FSharp.Graphics.Core.fsproj" />
     <ProjectReference Include="../FSharp.Graphics.Primitives/FSharp.Graphics.Primitives.fsproj" />

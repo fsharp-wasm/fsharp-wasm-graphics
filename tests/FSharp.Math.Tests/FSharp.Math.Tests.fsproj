@@ -12,6 +12,7 @@
     <Compile Include="Mat3x2Tests.fs" />
     <Compile Include="RectTests.fs" />
     <Compile Include="ColorTests.fs" />
+    <Compile Include="ScaleTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>

@@ -126,3 +126,11 @@ type CanvasTextEngine(measure: string -> float -> int -> float) =
                 if pw > w then w <- pw
                 y <- y + float32 (max 1 lines) * lh
             { Glyphs = glyphs.ToArray(); Width = w; Height = y }
+
+/// `IPictures` of the canvas: the browser loads and keeps them (`runtime/gfx.js`).
+type CanvasPictures() =
+    interface IPictures with
+        member _.Size(source) =
+            let w = Gfx.imageWidth source
+            if w > 0.0 then ValueSome(struct (float32 w, float32 (Gfx.imageHeight source))) else ValueNone
+        member _.Arrived = Gfx.imagesArrived ()

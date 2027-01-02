@@ -17,6 +17,7 @@ let main _ =
     Mat3x2Tests.run ()
     RectTests.run ()
     ColorTests.run ()
+    ScaleTests.run ()
 
     System.Console.SetOut(originalOut)
     let output = sw.ToString()

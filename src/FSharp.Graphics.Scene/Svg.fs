@@ -148,7 +148,13 @@ module Svg =
             node w child
             w.Body.Append "</g>" |> ignore
         match s with
-        | Empty | GlyphRun _ | Image _ -> ()
+        | Empty | GlyphRun _ -> ()
+        | Image(id, r, opacity) ->
+            match Pictures.source id with
+            | ValueSome source ->
+                let seen = if opacity < 1.0f then " opacity=\"" + num (max 0.0f opacity) + "\"" else ""
+                w.Body.Append("<image href=\"" + escape source + "\"" + rect r + seen + " preserveAspectRatio=\"none\"/>") |> ignore
+            | ValueNone -> ()
         | Shape p -> primitive w p
         | Text(t, style) -> text w t style 0.0f
         | Group cs -> for c in cs do node w c

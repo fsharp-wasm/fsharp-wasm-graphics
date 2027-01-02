@@ -3,6 +3,7 @@ module FSharp.Graphics.ChartsTests.Tests
 
 open System
 open FSharp.Math
+open FSharp.Wasm.Data
 open FSharp.Graphics.Core
 open FSharp.Graphics.Primitives
 open FSharp.Graphics.Scene
@@ -52,19 +53,26 @@ let private scaleTests () =
     check "the domain per pixel" (near (Linear.perPixel s) 0.5)
     let flipped = Linear.create 0.0 1.0 300.0f 100.0f
     check "a range can run backwards (y grows upwards)" (Linear.map flipped 0.25 = 250.0f)
-    // zoom and pan
+    // zoom and pan: a pixel a unit
     let limits = (0.0, 1000.0)
-    let (a, b) = Domain.zoom limits 1.0 0.5 400.0 (200.0, 600.0)
-    check "zoom in halves the span" (near (b - a) 200.0)
-    check "zoom keeps the anchor where it was" (near ((400.0 - a) / (b - a)) 0.5)
-    let (a2, b2) = Domain.zoom limits 1.0 1000.0 400.0 (200.0, 600.0)
-    check "zoom out stops at the limits" (a2 = 0.0 && b2 = 1000.0)
-    let (a3, b3) = Domain.zoom limits 10.0 0.001 400.0 (200.0, 600.0)
-    check "zoom in stops at the narrowest span" (near (b3 - a3) 10.0)
-    let (a4, b4) = Domain.pan limits -500.0 (200.0, 600.0)
-    check "pan stops at the left limit and keeps the span" (a4 = 0.0 && near (b4 - a4) 400.0)
-    let (a5, b5) = Domain.pan limits 5000.0 (200.0, 600.0)
-    check "pan stops at the right limit" (b5 = 1000.0 && near (b5 - a5) 400.0)
+    let shown = Linear.create 200.0 600.0 0.0f 400.0f
+    let span (s: Scale) = s.D1 - s.D0
+    let zin = Scale.zoom limits 1.0 0.5 400.0 shown
+    check "zoom in halves the span" (near (span zin) 200.0)
+    check "zoom keeps the anchor where it was" (near ((400.0 - zin.D0) / span zin) 0.5)
+    let out = Scale.zoom limits 1.0 1000.0 400.0 shown
+    check "zoom out stops at the limits" (out.D0 = 0.0 && out.D1 = 1000.0)
+    check "zoom in stops at the narrowest span" (near (span (Scale.zoom limits 10.0 0.001 400.0 shown)) 10.0)
+    let left = Scale.pan limits 500.0f shown
+    check "pan stops at the left limit and keeps the span" (left.D0 = 0.0 && near (span left) 400.0)
+    let right = Scale.pan limits -5000.0f shown
+    check "pan stops at the right limit" (right.D1 = 1000.0 && near (span right) 400.0)
+    // on a log scale they count in decades; a lower limit of 0 has no place there and does not bound
+    let decades = Scale.create Warp.Log 10.0 1000.0 0.0f 400.0f
+    let nearer = Scale.zoom (0.0, 10000.0) 0.1 0.5 100.0 decades
+    check "a log zoom halves the decades about the anchor" (near (Math.Log10 nearer.D0) 1.5 && near (Math.Log10 nearer.D1) 2.5)
+    let moved = Scale.pan (0.0, 10000.0) 100.0f decades
+    check "a log pan moves by decades" (near (Math.Log10 moved.D0) 0.5 && near (Math.Log10 moved.D1) 2.5 && near (float (Scale.map moved 100.0 - Scale.map decades 100.0)) 100.0)
     // ticks
     check "five ticks over 0..1 are 0.2 apart" (near (Ticks.step 0.0 1.0 5) 0.2)
     check "five ticks over 0..10 are 2 apart" (near (Ticks.step 0.0 10.0 5) 2.0)
@@ -309,7 +317,7 @@ let private sceneTests () =
     // the crosshair and the legend and the description make scenes
     check "a crosshair has its lines, marks and card" (shapes (Parts.crosshair th frame 200.0f 100.0f [ (200.0f, 100.0f, th.Palette.[0]) ] [ ("x 5", th.Text) ]) >= 5)
     check "a legend has a swatch per item" (shapes (Parts.legend th 0.0f 0.0f [ ("a", th.Palette.[0]); ("b", th.Palette.[1]) ]) = 2)
-    check "axes have a grid" (shapes (Parts.axes th frame (fun s v -> Format.tick s v) (fun s v -> Format.tick s v)) >= 10)
+    check "axes have a grid" (shapes (Axis.frame Axis.estimate th frame (fun s v -> Format.tick s v) (fun s v -> Format.tick s v)) >= 10)
     match Parts.describe "c" "Chart" "A line" Empty with
     | Semantic(sem, _) -> check "the chart is an image with a name and a description" (sem.Role = Role.Image && sem.Name = "Chart" && sem.Description = "A line")
     | _ -> check "the chart is described" false
@@ -379,23 +387,78 @@ let private colormapTests () =
     check "a ramp for a density map is transparent first and then the map" (ramp.Length = 12 && ramp.[0] = Color.Transparent && ramp.[1] = m.Stops.[0] && ramp.[11] = m.Stops.[9])
     check "a reversed map runs the other way" (Colormap.at (Colormap.reversed m) 0.0 = m.Stops.[9])
 
+let private labelTests () =
+    let th = Theme.light (FontId 0UL)
+    let size = th.TextPx
+    let width = Axis.width Axis.estimate th
+    check "labels with room stand level" (Axis.setting th true 100.0f 50.0f = Axis.level)
+    check "names without room slant, and every one is written while their lines keep apart" (Axis.setting th true 30.0f 80.0f = { Axis.Slanted = true; Every = 1 })
+    check "closer than a slanted line is high, one name in several" ((Axis.setting th true 8.0f 80.0f).Every = int (Math.Ceiling(float (size * 1.8f / 8.0f))))
+    check "numbers do not slant: one in several" (Axis.setting th false 20.0f 50.0f = { Axis.Slanted = false; Every = 3 })
+    check "a text that fits is left as it is" (Axis.fit Axis.estimate th 400.0f "short" = "short" && Axis.fitMiddle Axis.estimate th 400.0f "short" = "short")
+    let cut = Axis.fit Axis.estimate th 60.0f "Warehouse Lusaka 7"
+    let middle = Axis.fitMiddle Axis.estimate th 90.0f "Warehouse Lusaka 7"
+    check "a text is cut to its room with an ellipsis" (cut.EndsWith "…" && cut.StartsWith "Ware" && width cut <= 60.0f)
+    check "or cut in the middle, and keeps what tells it apart" (middle.StartsWith "Ware" && middle.EndsWith "a 7" && middle.Contains "…" && width middle <= 90.0f)
+    check "no room, no text" (Axis.fit Axis.estimate th 5.0f "long" = "" && Axis.fitMiddle Axis.estimate th 5.0f "long" = "")
+    let slanted : Axis.Setting = { Slanted = true; Every = 1 }
+    check "level labels take a line below, slanted ones more, up to a limit" (Axis.depth th Axis.level 500.0f = size * 2.4f && Axis.depth th slanted 80.0f > size * 2.4f && Axis.depth th slanted 500.0f = Axis.depth th slanted 120.0f)
+    check "only slanted labels reach out beside their mark" (Axis.reach Axis.level 80.0f = 0.0f && Axis.reach slanted 80.0f > 50.0f)
+    let marks = Array.init 9 (fun i -> ({ At = float32 i * 20.0f; Text = string i; Major = true } : Axis.Mark))
+    let plot = Rect.create 40.0f 10.0f 200.0f 100.0f
+    let shapesOf (every: int) (grid: bool) = shapes (Axis.scene Axis.estimate th plot Axis.Side.Bottom grid { Slanted = false; Every = every } 40.0f marks)
+    check "a grid line for every mark, whatever is written" (shapesOf 3 true = 9 && shapesOf 3 false = 0)
+    // names under bars: slanted only as far as the room below the plot takes
+    let words (room: float32) =
+        let rec walk (turned: bool) (s: Scene) : (bool * string) list =
+            match s with
+            | Scene.Text(t, _) -> [ (turned, t) ]
+            | Group cs -> cs |> List.collect (walk turned)
+            | Transform(m, c) -> walk (turned || m.M12 <> 0.0f) c
+            | Clip(_, c) -> walk turned c
+            | _ -> []
+        walk false (Axis.names Axis.estimate th (Rect.create 0.0f 0.0f 360.0f 100.0f) room 30.0f (Array.init 12 (fun i -> "Department " + string i)))
+    check "names with room below are all written, slanted" ((words 120.0f).Length = 12 && words 120.0f |> List.forall fst)
+    check "without that room they stay level, one in several" ((words 30.0f).Length = 3 && words 30.0f |> List.forall (fst >> not))
+
 let private axisTests () =
     let s = Log.create 1.0 1000.0 0.0f 300.0f
     check "a log scale puts each decade the same distance on" (near (float (Log.map s 10.0)) 100.0 && near (float (Log.map s 100.0)) 200.0 && Log.map s 1000.0 = 300.0f)
     check "and takes a pixel back to the value" (near (Log.invert s 150.0f) (Math.Pow(10.0, 1.5)) && near (Log.invert s (Log.map s 37.0)) 37.0)
     check "a value that is not above zero has no place" (Single.IsNaN(Log.map s 0.0) && Single.IsNaN(Log.map s -5.0))
+
+    // the warps of FSharp.Math the charts have no name for: here so that they run as WebAssembly GC too
+    let sym = Scale.create (Warp.Symlog 1.0) -100.0 100.0 0.0f 100.0f
+    check "symlog has a place for zero and goes back" (Scale.map sym 0.0 = 50.0f && near (Scale.invert sym (Scale.map sym -40.0)) -40.0)
+    let root = Scale.create (Warp.Power 0.5) 0.0 100.0 0.0f 10.0f
+    check "a power warp bends" (near (float (Scale.map root 25.0)) 5.0 && near (Scale.invert root 5.0f) 25.0)
+    let struct (at, len) = Scale.span (Scale.create Warp.Log 1.0 1000.0 0.0f 300.0f) 100.0 10.0
+    check "a box on a log axis, whichever end is named first" (near (float at) 100.0 && near (float len) 100.0)
     let t = Log.ticks 1.0 100.0
     check "two decades have the 1, 2 and 5 of each as ticks, the powers of ten major" (t |> Array.map fst = [| 1.0; 2.0; 5.0; 10.0; 20.0; 50.0; 100.0 |] && t |> Array.filter snd |> Array.map fst = [| 1.0; 10.0; 100.0 |])
     check "six decades have only the powers of ten" (let ticks = Log.ticks 1.0e-3 1.0e3 in ticks.Length = 7 && ticks |> Array.forall snd)
     check "a range that is not above zero has no ticks" ((Log.ticks 0.0 10.0).Length = 0 && (Log.ticks 10.0 1.0).Length = 0)
     check "a tick is text: 1, 100, 1k, 2k, 25, 0.5, 0.01, 0.002, 1e-5" (Log.label 1.0 = "1" && Log.label 100.0 = "100" && Log.label 1000.0 = "1k" && Log.label 2000.0 = "2k" && Log.label 25.0 = "25"
                                                                           && Log.label 0.5 = "0.5" && Log.label 0.01 = "0.01" && Log.label 0.002 = "0.002" && Log.label 1.0e-5 = "1e-5")
-    check "the civil date of the epoch, of a leap day, of a day before it" (Time.civil 0L = (1970, 1, 1) && Time.civil 11016L = (2000, 2, 29) && Time.civil 19358L = (2023, 1, 1) && Time.civil -1L = (1969, 12, 31))
+    let at (y: int) (m: int) (d: int) = float (Dates.days (y, m, d)) * 86400.0
+    let every (unit: TimeUnit) (n: int) : TimeStep = { Unit = unit; Count = n }
+    let texts (lo: float) (hi: float) (count: int) = let s = Time.step lo hi count in Time.labels s (Time.values lo hi s)
     check "a time as date and time of day, UTC" (Time.format 0.0 = "1970-01-01 00:00:00" && Time.format 1704067200.0 = "2024-01-01 00:00:00" && Time.format -1.0 = "1969-12-31 23:59:59" && Time.format 951782399.0 = "2000-02-28 23:59:59")
-    check "an hour with six ticks has a step of ten minutes, the ticks are its multiples" (Time.step 0.0 3600.0 6 = 600.0 && (Time.values 0.0 3600.0 600.0).Length = 7 && (Time.values 100.0 1300.0 600.0) = [| 600.0; 1200.0 |])
-    check "a day with ticks of an hour is read as hours and minutes, a month as month and day, years as dates"
-        (Time.label 3600.0 (3600.0 * 5.0) = "05:00" && Time.label 5.0 65.0 = "00:01:05" && Time.label 86400.0 (86400.0 * 40.0) = "02-10" && Time.label 31536000.0 63072000.0 = "1972-01-01")
-    check "a range of years takes the steps of a year" (Time.step 0.0 (31536000.0 * 10.0) 5 = 31536000.0 && Time.step 0.0 0.5 5 = 1.0)
+    check "an hour with six ticks has a step of ten minutes, the ticks are its multiples" (Time.step 0.0 3600.0 6 = every TimeUnit.Minute 10 && (Time.values 0.0 3600.0 (every TimeUnit.Minute 10)).Length = 7 && (Time.values 100.0 1300.0 (every TimeUnit.Minute 10)) = [| 600.0; 1200.0 |])
+    check "months are the months of the calendar: their first days, through a February of a leap year" (Time.values (at 2028 1 15) (at 2028 4 30) (every TimeUnit.Month 1) = [| at 2028 2 1; at 2028 3 1; at 2028 4 1 |])
+    check "quarters begin in January, April, July and October" (Time.values (at 2027 2 1) (at 2028 1 1) (every TimeUnit.Month 3) = [| at 2027 4 1; at 2027 7 1; at 2027 10 1; at 2028 1 1 |])
+    check "weeks begin on Monday" (Time.values (at 2027 1 1) (at 2027 1 18) (every TimeUnit.Week 1) = [| at 2027 1 4; at 2027 1 11; at 2027 1 18 |])
+    check "years are whole calendar years, also before the epoch" (Time.values (at 1959 6 1) (at 1981 1 1) (every TimeUnit.Year 10) = [| at 1960 1 1; at 1970 1 1; at 1980 1 1 |])
+    check "a tick names the coarsest thing that begins there"
+        (texts (at 2027 1 1) (at 2030 1 1) 7 = [| "2027"; "Jul"; "2028"; "Jul"; "2029"; "Jul"; "2030" |])
+    check "without a new year in sight the first month says the year" (texts (at 2027 3 1) (at 2027 6 15) 6 = [| "Mar 2027"; "Apr"; "May"; "Jun" |])
+    check "days name the month and the day, and a new month by its name" (texts (at 2027 2 27) (at 2027 3 3) 4 = [| "27 Feb 2027"; "28 Feb"; "Mar"; "2 Mar"; "3 Mar" |])
+    check "times of day are read as hours and minutes, midnight as the day that begins"
+        (texts (at 2027 3 4 + 72000.0) (at 2027 3 5 + 14400.0) 4 = [| "20:00"; "22:00"; "5 Mar"; "02:00"; "04:00" |])
+    check "within one day the first time says which" (texts (at 2027 3 4 + 21600.0) (at 2027 3 4 + 36000.0) 4 = [| "4 Mar 06:00"; "07:00"; "08:00"; "09:00"; "10:00" |])
+    check "twelve months of a leap year are twelve ticks" (Time.step (at 2028 1 1) (at 2029 1 1) 12 = every TimeUnit.Month 1)
+    check "a range of years takes 1, 2 or 5 times a power of ten years, a range of no seconds a second"
+        (Time.step (at 2000 1 1) (at 2040 1 1) 8 = every TimeUnit.Year 5 && Time.step 0.0 (31556952.0 * 300.0) 6 = every TimeUnit.Year 50 && Time.step 0.0 0.5 5 = every TimeUnit.Second 1)
 
 let private statsTests () =
     let q (xs: float32[]) (p: float) = Stats.quantile (Stats.sorted xs xs.Length) p
@@ -508,6 +571,7 @@ let run () : int =
     instrumentTests ()
     colormapTests ()
     axisTests ()
+    labelTests ()
     statsTests ()
     histogramTests ()
     scienceSceneTests ()

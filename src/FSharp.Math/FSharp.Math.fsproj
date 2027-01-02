@@ -7,7 +7,7 @@
     <Optimize>true</Optimize>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
       <IsPackable>true</IsPackable>
-      <Description>Vectors, rectangles, 2D and 3D matrices, Bezier curves and colour: the geometry the scene graph computes with. Runs under .NET and as WebAssembly GC.</Description>
+      <Description>Vectors, rectangles, 2D and 3D matrices, Bezier curves, scales between data and pixels, and colour: the geometry the scene graph computes with. Runs under .NET and as WebAssembly GC.</Description>
       <PackageTags>math;geometry;vectors</PackageTags>
 </PropertyGroup>
   <!-- Compiled by fsharp-wasm (WasmGC): FSharp.Math is the root of the dependency graph, so the portable collections of FSharp.Wasm.Core (Dictionary, HashSet, Queue, Stack, Map, Set: F#
@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Scalar.fs" />
+    <Compile Include="Scale.fs" />
     <Compile Include="Vec2.fs" />
     <Compile Include="Vec3.fs" />
     <Compile Include="Vec4.fs" />

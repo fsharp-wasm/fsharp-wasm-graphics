@@ -30,8 +30,8 @@ module Diagram =
         let hw = length * 0.45f
         [| tip; Vec2.create (bx - dir.Y * hw) (by + dir.X * hw); Vec2.create (bx + dir.Y * hw) (by - dir.X * hw) |]
 
-    /// A route as a line with an arrow at its end.  The line stops where the head starts.
-    let private arrow (color: Color) (width: float32) (pts: Vec2[]) : Scene =
+    /// A route as a line with an arrow at its end.  The line stops where the head starts.  Public for who draws the links of a layout over boxes of its own.
+    let arrow (color: Color) (width: float32) (pts: Vec2[]) : Scene =
         let n = pts.Length
         if n < 2 then Empty
         else

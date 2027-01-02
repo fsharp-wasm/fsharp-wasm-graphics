@@ -2,6 +2,7 @@ namespace FSharp.Graphics.Figures
 
 open System
 open FSharp.Math
+open FSharp.Wasm.Data
 open FSharp.Graphics.Core
 open FSharp.Graphics.Primitives
 open FSharp.Graphics.Charts
@@ -61,7 +62,7 @@ module Grid =
         let range = Kit.extent (Seq.truncate n values)
         let dated =
             Array.init n (fun i ->
-                let y, m, d = Time.civil (int64 days.[i])
+                let y, m, d = Dates.civil days.[i]
                 (days.[i], values.[i], y, m, d))
         let years = dated |> Array.map (fun (_, _, y, _, _) -> y) |> Array.distinct |> Array.sort
         let says = "Calendar of " + string n + " days, values from " + Fmt.value (fst range) + " to " + Fmt.value (snd range)
@@ -77,11 +78,7 @@ module Grid =
                 let marks =
                     years |> Array.mapi (fun row year ->
                         let own = dated |> Array.filter (fun (_, _, y, _, _) -> y = year)
-                        // the day count of the first of January of this year
-                        let day0, _, _, m0, d0 = own |> Array.minBy (fun (day, _, _, _, _) -> day)
-                        let ofMonth = [| 0; 31; 59; 90; 120; 151; 181; 212; 243; 273; 304; 334 |]
-                        let leap = year % 4 = 0 && (year % 100 <> 0 || year % 400 = 0)
-                        let january = day0 - (ofMonth.[m0 - 1] + (if leap && m0 > 2 then 1 else 0) + d0 - 1)
+                        let january = Dates.days (year, 1, 1)
                         let top = room.Y + float32 row * bandH + head
                         let week (day: int) = (day - january + weekday january) / 7
                         let cells =
@@ -96,7 +93,7 @@ module Grid =
                         let labels =
                             [| yield Kit.label ("year/" + string year) (Vec2.create (room.X + margin * 0.5f) (top + cell * 3.5f)) th.TextPx th.Muted (string year)
                                for m in 0 .. 11 do
-                                   let first = january + ofMonth.[m] + (if leap && m > 1 then 1 else 0)
+                                   let first = Dates.days (year, m + 1, 1)
                                    if Axes.textWidth th months.[m] < cell * 4.0f then
                                        let p = Vec2.create (room.X + margin + (float32 (week first) + 1.5f) * cell) (top - head * 0.5f)
                                        yield Kit.label ("month/" + string year + "/" + string m) p th.TextPx th.Muted months.[m] |]

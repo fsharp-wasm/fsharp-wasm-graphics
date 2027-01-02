@@ -148,7 +148,7 @@ type ScatterChart() =
     let n = 5000000
     let colors = Heatmap.ramp 24
     let mutable grid : DensityGrid option = None
-    let mutable cached : (Linear * Linear * Rect * int * Scene) option = None
+    let mutable cached : (Scale * Scale * Rect * int * Scene) option = None
     interface IChart with
         member _.Id = "scatter"
         member _.Title = "Five million points"
@@ -563,18 +563,16 @@ type Demo() =
         if dragging then
             let f = frameOf index
             let c = charts.[index]
-            let dxd = float (px - x) * Linear.perPixel f.X
-            let (a, b) = Domain.pan c.XLimits dxd (f.X.D0, f.X.D1)
-            vx0.[index] <- a
-            vx1.[index] <- b
+            let shown = Scale.pan c.XLimits (x - px) f.X
+            vx0.[index] <- shown.D0
+            vx1.[index] <- shown.D1
             follow.[index] <- false
             moved <- clock
             match c.YLimits with
             | Some lim ->
-                let dyd = float (y - py) * Linear.perPixel f.Y
-                let (ya, yb) = Domain.pan lim dyd (f.Y.D0, f.Y.D1)
-                vy0.[index] <- ya
-                vy1.[index] <- yb
+                let shown = Scale.pan lim (y - py) f.Y
+                vy0.[index] <- shown.D0
+                vy1.[index] <- shown.D1
             | None -> ()
         px <- x
         py <- y
@@ -586,16 +584,16 @@ type Demo() =
         let c = charts.[index]
         let (lo, hi) = c.XLimits
         let minSpan = if c.Live then 200.0 else 20.0
-        let (a, b) = Domain.zoom (lo, hi) minSpan k (Linear.invert f.X ax) (f.X.D0, f.X.D1)
-        vx0.[index] <- a
-        vx1.[index] <- b
+        let shown = Scale.zoom (lo, hi) minSpan k (Scale.invert f.X ax) f.X
+        vx0.[index] <- shown.D0
+        vx1.[index] <- shown.D1
         moved <- clock
-        if c.Live then follow.[index] <- (b >= hi - 1.0 && ax >= f.Plot.X + f.Plot.W - 4.0f)
+        if c.Live then follow.[index] <- (shown.D1 >= hi - 1.0 && ax >= f.Plot.X + f.Plot.W - 4.0f)
         match c.YLimits with
         | Some lim ->
-            let (ya, yb) = Domain.zoom lim 0.0001 k (Linear.invert f.Y ay) (f.Y.D0, f.Y.D1)
-            vy0.[index] <- ya
-            vy1.[index] <- yb
+            let shown = Scale.zoom lim 0.0001 k (Scale.invert f.Y ay) f.Y
+            vy0.[index] <- shown.D0
+            vy1.[index] <- shown.D1
         | None -> ()
         host.Invalidate()
 
@@ -611,10 +609,9 @@ type Demo() =
         let c = charts.[index]
         match key with
         | "ArrowLeft" | "ArrowRight" ->
-            let d = (f.X.D1 - f.X.D0) * 0.1 * (if key = "ArrowLeft" then -1.0 else 1.0)
-            let (a, b) = Domain.pan c.XLimits d (f.X.D0, f.X.D1)
-            vx0.[index] <- a
-            vx1.[index] <- b
+            let shown = Scale.pan c.XLimits ((f.X.R1 - f.X.R0) * (if key = "ArrowLeft" then 0.1f else -0.1f)) f.X
+            vx0.[index] <- shown.D0
+            vx1.[index] <- shown.D1
             follow.[index] <- false
             moved <- clock
             host.Invalidate()
@@ -650,7 +647,7 @@ type Demo() =
                      Parts.text theme 17.0f theme.Text TextAlign.Left left 12.0f (w * 0.6f) c.Title
                      Parts.text theme 12.0f theme.Muted TextAlign.Left left 36.0f (w - left - right) description
                      Parts.legend theme (max left (w - right - Parts.legendWidth theme legend)) 12.0f legend
-                     Parts.axes theme f (fun s v -> c.XLabel(s, v)) (fun s v -> c.YLabel(s, v))
+                     Axis.frame Axis.estimate theme f (fun s v -> c.XLabel(s, v)) (fun s v -> c.YLabel(s, v))
                      c.Plot(f, moving)
                      (match probe with
                       | Some (marks, lines) -> Parts.crosshair theme f px py marks lines
