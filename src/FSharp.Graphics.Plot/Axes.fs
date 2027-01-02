@@ -99,10 +99,11 @@ module Axes =
     let private categoryRoom (engine: ITextEngine) (th: Theme) (cats: string[]) : float32 =
         cats |> Array.fold (fun m c -> max m (min 160.0f (Axis.width engine th c * 1.2f + 4.0f))) 0.0f
 
-    /// How the names below a plot of width `w` stand: level, slanted, or one in several.
-    let private categorySetting (engine: ITextEngine) (th: Theme) (w: float32) (cats: string[]) : Axis.Setting * float32 =
+    /// How the names below a plot of width `w` stand: level, slanted (names that are all wanted), or one in several (a sequence).
+    let private categorySetting (engine: ITextEngine) (th: Theme) (spec: Spec) (w: float32) (cats: string[]) : Axis.Setting * float32 =
         let widest = Axis.widest engine th cats
-        Axis.setting th true (w / float32 (max 1 cats.Length)) widest, widest
+        let sequence = match spec.X.Sequence with Some said -> said | None -> Axis.sequence cats
+        Axis.setting th (not sequence) (w / float32 (max 1 cats.Length)) widest, widest
 
     /// The tick labels and grid lines of axis `a` on one side of the plot.
     let private tickAxis (engine: ITextEngine) (th: Theme) (s: Space) (a: int) (side: Axis.Side) (grid: bool) (format: (float -> float -> string) option) : Scene =
@@ -115,8 +116,8 @@ module Axes =
         let setting = if across then Axis.numbers engine th p.W marks else Axis.level
         Axis.scene engine th p side grid setting (if across then 80.0f else 76.0f) marks
 
-    /// Names of the categories along the category axis: slanted when level they would run into each other, thinned when even that does not do.
-    let private categoryAxis (engine: ITextEngine) (th: Theme) (s: Space) (cats: string[]) : Scene =
+    /// Names of the categories along the category axis: where level they would run into each other, slanted or thinned (`categorySetting`).
+    let private categoryAxis (engine: ITextEngine) (th: Theme) (spec: Spec) (s: Space) (cats: string[]) : Scene =
         let p = s.Plot
         let n = cats.Length
         if n = 0 then Empty
@@ -130,7 +131,7 @@ module Axes =
                 Group [ for i in 0 .. every .. n - 1 ->
                             Parts.text th th.TextPx th.Muted TextAlign.Right (p.X - room - 8.0f) (marks.[i].At - th.TextPx * 0.8f) room (Axis.fit engine th room cats.[i]) ]
             else
-                let setting, _ = categorySetting engine th p.W cats
+                let setting, _ = categorySetting engine th spec p.W cats
                 Axis.scene engine th p Axis.Side.Bottom false setting (max 24.0f (band * float32 setting.Every)) marks
 
     let private title (th: Theme) (s: string) (x: float32) (y: float32) (w: float32) (turn: float32) : Scene =
@@ -154,9 +155,9 @@ module Axes =
             if numericX || spec.Horizontal || cats.Length = 0 then left, th.TextPx * 2.4f
             else
                 let plotWidth (left: float32) = max 40.0f (MathF.Round(width - left - right))
-                let setting, widest = categorySetting engine th (plotWidth left) cats
+                let setting, widest = categorySetting engine th spec (plotWidth left) cats
                 let left = max left (Axis.reach setting widest - plotWidth left / float32 cats.Length * 0.5f)
-                let setting, widest = categorySetting engine th (plotWidth left) cats
+                let setting, widest = categorySetting engine th spec (plotWidth left) cats
                 left, Axis.depth th setting widest
         let bottom = labels + (if (if spec.Horizontal then spec.Y.Title else spec.X.Title) <> "" then th.TextPx * 1.8f else 0.0f)
         [| left; right; bottom; 8.0f |]
@@ -182,7 +183,7 @@ module Axes =
         let depth =
             if numericX || s.Horizontal || cats.Length = 0 then th.TextPx * 2.4f
             else
-                let setting, widest = categorySetting engine th p.W cats
+                let setting, widest = categorySetting engine th spec p.W cats
                 Axis.depth th setting widest
         // lying down, the values run along the bottom and the categories down the left
         let bottomTitle = if s.Horizontal then spec.Y.Title else spec.X.Title
@@ -203,7 +204,7 @@ module Axes =
                 (if numericX && not s.Horizontal then tickAxis engine th s 0 Axis.Side.Bottom spec.X.Grid spec.X.Format else Empty)
                 tickAxis engine th s 1 valueSide spec.Y.Grid spec.Y.Format
                 (if hasY2 then tickAxis engine th s 2 secondSide false spec.Y2.Format else Empty)
-                (if numericX then Empty else categoryAxis engine th s cats)
+                (if numericX then Empty else categoryAxis engine th spec s cats)
                 Group [ for a in spec.Annotations -> annotation a ]
                 Parts.box p.X (p.Y + p.H) p.W 1.0f th.Axis
                 Parts.box p.X p.Y 1.0f p.H th.Axis

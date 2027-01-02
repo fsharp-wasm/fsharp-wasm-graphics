@@ -12,6 +12,12 @@ All notable changes to this repository are documented here (newest first).
   an area can host another program without its ids meeting those around it (fsharp-wasm-gui#20). Measured with 503 elements, 375 of them in three areas inside one
   another: a walk takes 66 µs instead of 49 µs under .NET and 80 µs instead of 59 µs as WebAssembly GC (Node 22).
 
+### Fixed
+
+- 2027-01-02: **a sequence on a category axis stays level** (#34): since 0.2.12 quarters on a phone were slanted and took a third of the plot's height.  Periods and numbers
+  (`Axis.sequence`: "Q1 2027", "Jan 2027", "FY 2026", "12", months and days in English) are now written level, one in several; other names slant as before.  `AxisSpec.Sequence`
+  says it where the names do not (`Some true`, `Some false`).
+
 ### Changed
 
 - 2027-01-02: **zoom and pan on every scale** (#28): `Scale.zoom` and `Scale.pan` of `FSharp.Math` work where the warp has bent the values, so a log axis zooms and pans evenly; `pan` takes
