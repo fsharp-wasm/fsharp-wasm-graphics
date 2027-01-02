@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="Animation.fs" />
     <Compile Include="Scene.fs" />
+    <Compile Include="Ease.fs" />
     <Compile Include="Layout.fs" />
     <Compile Include="Resolve.fs" />
     <Compile Include="SemanticTree.fs" />

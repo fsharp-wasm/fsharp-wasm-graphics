@@ -550,6 +550,31 @@ let private crowdedTests () =
     let (_, measured) = of' { view with Text = wide } [ "North region"; "South region"; "East region"; "West region"; "Central region" ]
     check "the text engine of the view measures the labels" (measured.Length = 5)
     check "a chart with another text engine is another view" (not (View.same view { view with Text = wide }) && View.same view { view with Hidden = [||] })
+    // a sequence is not a list of names (#34): what is left out is said by the neighbours, so its labels stay level, and the plot keeps its height
+    let phone = View.make 390.0f 260.0f theme
+    let tallest (plan: Plan) = plan.Target.Marks |> Array.map (fun m -> if m.Kind = RectMark then m.Geo.[3] else 0.0f) |> Array.max
+    let charted (names: string list) =
+        let plan = Plot.plan phone (Plot.create |> Plot.categories names |> Plot.bars "x" [ for i in 1 .. names.Length -> float i ])
+        let chrome = plan.Chrome plan.Target.Domains
+        plan, slanted chrome, textsOf chrome |> List.map (fun (t, _, _) -> t) |> List.filter (fun t -> List.contains t names)
+    let short (n: int) = let plan, _, _ = charted [ for i in 1 .. n -> string i ] in tallest plan
+    for n in [ 12; 16 ] do
+        let quarters = [ for i in 0 .. n - 1 -> "Q" + string (i % 4 + 1) + " " + string (2027 + i / 4) ]
+        let plan, turned, level = charted quarters
+        check (string n + " quarters on a phone: level, one in several") (turned.IsEmpty && level.Length >= 3 && level.Length < n && level.Head = "Q1 2027")
+        check (string n + " quarters on a phone: the plot is as high as under short names") (abs (tallest plan - short n) < 0.5f)
+    for names in [ [ for i in 0 .. 23 -> [| "Jan"; "Feb"; "Mar"; "Apr"; "May"; "Jun"; "Jul"; "Aug"; "Sep"; "Oct"; "Nov"; "Dec" |].[i % 12] + " " + string (2027 + i / 12) ]
+                   [ for i in 1 .. 14 -> "FY " + string (2026 + i) ]
+                   [ for i in 1 .. 30 -> string i + " September" ] ] do
+        let _, turned, level = charted names
+        check ("periods stay level: " + names.Head) (turned.IsEmpty && level.Length > 1 && level.Length < names.Length)
+    let _, turned, _ = charted [ "Marketing"; "Maintenance"; "Depreciation"; "Cost of sales"; "Operations"; "Interest"; "Insurance"; "Travel and stay" ]
+    check "names are all wanted: slanted" (turned.Length = 8)
+    let said (sequence: bool) (names: string list) =
+        let plan = Plot.plan phone (Plot.create |> Plot.categories names |> Plot.bars "x" [ for i in 1 .. names.Length -> float i ] |> Plot.xAxis (fun a -> { a with Sequence = Some sequence }))
+        slanted (plan.Chrome plan.Target.Domains)
+    check "a spec can say that names are a sequence, and that periods are names"
+        ((said true [ for i in 1 .. 12 -> "Sprint " + string i + " of the year" ]).IsEmpty && (said false [ for i in 0 .. 11 -> "Q" + string (i % 4 + 1) + " " + string (2027 + i / 4) ]).Length = 12)
     let lying = Plot.create |> Plot.categories [ for i in 1 .. 40 -> "Account " + string i ] |> Plot.bars "x" [ for i in 1 .. 40 -> float (i % 7) ] |> Plot.horizontal
     let plan = Plot.plan view lying
     let tops = textsOf (plan.Chrome plan.Target.Domains) |> List.choose (fun (t, _, r) -> match r with Some c when t.StartsWith "Account" -> Some c.Y | _ -> None)

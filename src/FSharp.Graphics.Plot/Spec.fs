@@ -81,7 +81,10 @@ type AxisSpec =
       Format: (float -> float -> string) option
       Grid: bool
       /// The axis reaches zero even if the data does not (bars and areas always do).
-      IncludeZero: bool }
+      IncludeZero: bool
+      /// A category axis: whether its names are a sequence (where they do not fit: level, one in several) or names that are all wanted (slanted).  None: the names
+      /// say it, periods and numbers being a sequence (`Axis.sequence`).
+      Sequence: bool option }
 
 /// Things that stand in the plot and are not data.
 type Annotation =
@@ -133,7 +136,7 @@ module Series =
           Group = ""; Width = 2.5f; Totals = [||]; Labels = false }
 
 module AxisSpec =
-    let none : AxisSpec = { Title = ""; Scale = LinearScale; Min = None; Max = None; Format = None; Grid = true; IncludeZero = false }
+    let none : AxisSpec = { Title = ""; Scale = LinearScale; Min = None; Max = None; Format = None; Grid = true; IncludeZero = false; Sequence = None }
 
 module Style =
     let standard : Style = { Gradient = true; Corner = 4.0f; Glow = false; Gap = 0.28f }

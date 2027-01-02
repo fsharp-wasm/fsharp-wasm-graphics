@@ -77,7 +77,7 @@ if plotter.IsAnimating now then requestAnimationFrame ()
 
 ## Pointer and legend
 
-**Axis labels** are measured and keep apart (`Axis` of `FSharp.Graphics.Charts`, which draws the axes of both chart libraries): names below a chart are written level where they have room, slanted where they do not, one in several where even that is
+**Axis labels** are measured and keep apart (`Axis` of `FSharp.Graphics.Charts`, which draws the axes of both chart libraries): a sequence (periods and numbers, `Axis.sequence`; `Sequence` of the `AxisSpec` overrides it) stays level and is written one in several where it does not fit; names that are all wanted are slanted where they do not, one in several where even that is
 too close, and cut in the middle when very long.  Give the view the host's text engine (`{ view with Text = engine }`) so that the real font measures them; without one a glyph counts as 0.58 of the text size.
 
 `Plot.hover plan shown p` says what is under a point: the nearest mark (lines, dots, bubbles, slices) or every mark of the category the pointer is over (bars, areas), with its card: a title, the

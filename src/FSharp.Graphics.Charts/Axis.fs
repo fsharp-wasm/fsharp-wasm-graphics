@@ -51,8 +51,27 @@ module Axis =
     let fitMiddle (engine: ITextEngine) (th: Theme) (room: float32) (s: string) : string =
         shortened engine th room (fun n -> s.Substring(0, n / 2) + "…" + s.Substring(s.Length - (n - n / 2))) s
 
+    /// What months and days of the week are written with: any beginning of three letters or more counts ("Sep", "Sept", "Mon").
+    let private periodWords =
+        [| "january"; "february"; "march"; "april"; "may"; "june"; "july"; "august"; "september"; "october"; "november"; "december"
+           "monday"; "tuesday"; "wednesday"; "thursday"; "friday"; "saturday"; "sunday" |]
+
+    /// A part of the name of a period: a number, a numbered unit ("Q3", "H1", "W12", "FY27"), a month or a day.
+    let private periodPart (part: string) : bool =
+        let lower = part.ToLowerInvariant()
+        let word = lower.TrimEnd [| '0' .. '9' |]
+        if word.Length < lower.Length || word = "fy" then Array.contains word [| ""; "q"; "h"; "w"; "cw"; "fy" |]
+        else word.Length >= 3 && periodWords |> Array.exists (fun w -> w.StartsWith(word, StringComparison.Ordinal))
+
+    let private period (label: string) : bool =
+        let parts = label.Split([| ' '; '-'; '–'; '/'; '.'; ':'; ','; '\'' |], StringSplitOptions.RemoveEmptyEntries)
+        parts.Length > 0 && Array.forall periodPart parts
+
+    /// Whether the names along an axis are a sequence (periods and numbers, in English): one that is left out is said by its neighbours.  Otherwise they are names of their own.
+    let sequence (texts: string[]) : bool = texts.Length > 0 && Array.forall period texts
+
     /// The setting of labels up to `widest` wide on marks `slot` pixels apart: level where they have room; else slanted, where `slant` allows that (names, which are all wanted);
-    /// else one in several (numbers, whose neighbours say the rest).
+    /// else one in several (a sequence, whose neighbours say the rest).
     let setting (th: Theme) (slant: bool) (slot: float32) (widest: float32) : Setting =
         let every (need: float32) = max 1 (int (MathF.Ceiling(need / max 1.0f slot)))
         if widest + 8.0f <= slot then level
@@ -108,10 +127,10 @@ module Axis =
                         labelled <- labelled + 1 ]
 
     /// The names of the slots along the bottom of `plot`, one every `slot` pixels from its left edge.  `room` is what is free below the plot (`depth` says what a setting takes): where
-    /// level names would meet they are slanted if that fits in it, else one in several is written.
+    /// level names would meet they are slanted if they are no `sequence` and that fits in it, else one in several is written.
     let names (engine: ITextEngine) (th: Theme) (plot: Rect) (room: float32) (slot: float32) (texts: string[]) : Scene =
         let widest = widest engine th texts
-        let s = setting th (depth th { Slanted = true; Every = 1 } widest <= room) slot widest
+        let s = setting th (not (sequence texts) && depth th { Slanted = true; Every = 1 } widest <= room) slot widest
         let marks = texts |> Array.mapi (fun i text -> { At = plot.X + slot * (float32 i + 0.5f); Text = text; Major = true })
         scene engine th plot Side.Bottom false s (slot * float32 (if s.Slanted then 1 else s.Every)) marks
 

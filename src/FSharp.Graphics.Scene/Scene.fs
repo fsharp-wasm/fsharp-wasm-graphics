@@ -117,6 +117,8 @@ type Semantics =
       Live: Live
       /// Orders siblings (lower first) when the tab order should differ from the order of the scene.
       Order: int
+      /// The ids below this element are its own: the tree names them `<Id>/<their id>`.  For an area that hosts another program, whose ids must not meet those around it.
+      Scopes: bool
       Act: SemanticAction -> unit }
 
 module Semantics =
@@ -125,7 +127,7 @@ module Semantics =
         { Id = id; Role = role; Name = name; Description = ""; Value = ""
           Checked = ValueNone; Selected = false; Disabled = false; Expanded = ValueNone; Level = 0
           Focused = false; Focusable = false
-          Min = 0.0f; Max = 0.0f; Now = 0.0f; Live = Live.Off; Order = 0
+          Min = 0.0f; Max = 0.0f; Now = 0.0f; Live = Live.Off; Order = 0; Scopes = false
           Act = ignore }
 
 /// The immutable Scene tree
